@@ -91,7 +91,8 @@ Visual angle uses the small-angle form (1 degree = 6.981 mm at 40 cm), which giv
 - **Timing tab:** 20 flashes, every line OK.
 - **Zoom:** pinch did not zoom.
 - **Offline:** the app still opened in Airplane Mode.
-- **Not reported yet:** the Letter E tab; which glasses were worn (reading or distance); the refresh rate shown on the home screen.
+- **Glasses:** the "glasses on" results above were with over-the-counter +1.50 reading glasses. That suits a screen check. The evaluation and training are to be done without them.
+- **Not reported yet:** the Letter E tab; the refresh rate shown on the home screen.
 
 ## 2027-01-01: Stage 0 complete
 
