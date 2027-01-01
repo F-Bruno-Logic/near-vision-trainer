@@ -2,6 +2,105 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Version 0.3.4 seen on the iPad; three papers read; four plans put to Frank
+
+### Current stage and state
+
+Nothing was built for this entry. Frank confirmed version 0.3.4 on the iPad with a screenshot of the Training screen: the delay line under Test settings shows, with a 116 ms patch flash and a 150 ms delay. He asked for plans for all four next pieces of work. The plans below were given to him in chat and wait for his approval. Stage 4 has not started.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 126 pass, 0 fail (`node --test`).
+
+### What the three cited papers say (read in this session)
+
+How they were read: the usual pages refused automated reading, so nothing was forced. The 2014 and 2016 papers were read through the open Europe PMC full-text service, and the 2015 paper from its PDF. All findings are in our own words.
+
+**2015, Journal of Vision 15(8):23, "Crowding is proportional to visual acuity in young and aging eyes" (method section read in full).** The letter test of the original's own software, on iPhones and iPods at 40 cm:
+
+- A 5 by 5 block of Es shown in the middle of the screen. The answer is the direction of the middle E. Four directions. Dark letters on grey.
+- Before each trial a small circle marks the middle. It goes when the user taps the screen; then 300 ms of plain grey; then the flash. A sound tells right from wrong. Both eyes, no reading glasses.
+- Gaps between letters, edge to edge: one letter ("wide"), or 0.4 of a letter ("tight"). The gaps grow and shrink with the letters.
+- Sizes are whole pixels: the smallest E is 5 by 5 pixels, and each step adds 5 pixels.
+- Rule: one size larger after each mistake, one size smaller after two right answers in a row. A block ends after 8 reversals; its result is the geometric mean of the last 6. It also ends early at the smallest size after 6 right in a row, and at the largest size.
+- Seven blocks in a fixed order: 238 ms wide (practice), then 116 ms tight, 116 wide, 68 tight, 68 wide, 34 tight, 34 wide. Up to 15 minutes with breaks.
+- The paper says the letters were black on grey and also gives their contrast as 29%. These do not agree; which was meant is open.
+
+**2016, Scientific Reports 6:25188 (method section read directly).** The study of the program in people of 40 to 63:
+
+- About 210 trials and about 12 minutes a session on the phones; at least 3 sessions a week, on different days; 25 to 65 sessions, stopping when improvement levelled off.
+- Stripe widths from 2 to 8 cycles per degree, the start chosen from the first acuity; the next width came after a contrast level was reached (the level is not given). Four stripe directions, changed every 2 sessions.
+- Neighbours at 60% contrast. Crowds of 4 to 11 patches. Flash of 34, 68 or 116 ms; what follows lasts as long as the flash; delays of 68, 83, 116 or 150 ms (not said whether from the start or the end of the flash).
+- Between sessions one setting changed at a time, chosen from the previous session's results.
+- A staircase ended when the patch reached 1% contrast.
+- Not given: neighbour distances in numbers, Yes/No or First/Second, the adaptive rule, the trial timing, any pace setting, score or levels.
+
+**2014, Scientific Reports 4:7251 (young adults; the method section was reached only through an automatic summary of the page, so these points are less certain).**
+
+- The timing in the research notes (300 ms blank, a random wait averaging about 500 ms, 800 ms between the two flashes, trial started by a button press) describes that paper's laboratory tests on a desktop screen, not the phone training.
+- Training on the phones: 6 rounds of the patch alone and 5 rounds taken from the other conditions per session; neighbours in line, side by side or crossed, at 0 to 4 stripe-widths. **A distance of 0 is the "pedestal" condition:** a patch on a patch, where the task is to tell the stronger one. That is the original program's "two patches, which flash was stronger" type. It is not neighbours on top of a detection target.
+- Its letter test used flashes of 30, 60, 120 and 240 ms and the tight gap.
+
+What this changes in the earlier proposals: proposal 11 (distance 0) becomes part of the "which flash was stronger" exercise in plan C. Proposal 12 keeps its figures but with the caveat above. With the longer waits a session would take about 10.7 minutes on Frank's figures (8 min 8 s now), which is nearer the published 12.
+
+### The four plans (for approval; nothing built)
+
+Suggested order: A, B, C, then D, each as its own version with an iPad test before the next. Stage 4 chooses among exercises and timings, so those come first.
+
+**Plan A. Timing around the flashes (version 0.3.5, small).**
+- Training trials: ring, then a blank of 300 ms plus a random extra, then the flash. 800 ms between the two flashes of a First/Second trial.
+- The random extra averages 500 ms. Its spread is not published: proposed 250 to 750 ms, evenly spread, in whole frames (`training.preStimulusJitterMs`, ASSUMPTION).
+- Applies to every training exercise. The vision evaluation is left as it is, so the baseline stays comparable.
+- Each trial records the blank it was given. The "Flash timing" check keeps judging only the flashes.
+- Cost: about 2.6 minutes more per session.
+
+**Plan B. Flashed crowded-letter test (version 0.3.6, medium).**
+- A new test on the Vision evaluation screen, beside the present three, never in place of them. Built to the 2015 method above: 5 by 5 Es, tap to start each trial, 300 ms blank, flash, four arrows; two right in a row smaller, each mistake larger; 8 reversals; geometric mean of the last 6; the early stops.
+- Sizes in whole screen pixels as published. On the iPad that gives logMAR -0.08, 0.22, 0.39, 0.52, 0.62 and so on up to 1.06. The steps are coarse at the small end; the original's were too (-0.18, 0.13, 0.30, 0.43, 0.52).
+- Results: its own card with six sizes (three flash lengths by two gaps) and, for each flash length, the difference between tight and wide. Stored apart from the three baseline measures.
+- Decisions: all seven blocks (10 to 15 minutes) or a short form; letter colour black or 29% contrast.
+- Not included: the original's left/right reaction test (60 ms flash, 60 trials). It can be added later.
+
+**Plan C. More exercise types (version 0.3.7, medium).**
+- "Which flash was stronger": a patch in both flashes, stronger in one. The level is the difference the user can just tell. The strength of the weaker patch is not published: proposed 20% (`training.pedestalContrast`, ASSUMPTION).
+- "Cross of neighbours": the patch with four neighbours, two in line and two side by side; and its late forms (patch, then the four; patch among four, then the four again).
+- "Neighbours, then a crowd": the original had this combination.
+- Neighbour distance 1.5 stripe-widths added to the choices (a 2014 laboratory value). Overlapping patches can already be drawn, since patches are added together.
+- Each new type gets a short card with two pictures and four practice trials, as in 0.3.3.
+- The standard session stays at 9 exercises and 210 trials. The new types are reached through a new "Try one exercise" choice on the Training screen and on the bench, until Stage 4 decides which session gets which.
+
+**Plan D. Stage 4, program logic (version 0.4.0, large; proposed in two parts).**
+- 4a, the program itself:
+  - One session a calendar day; three a week advised; a hidden switch for testing (brief).
+  - A session of 8 rounds and about 210 trials, one answer type per session (original's program).
+  - Five levels in the original's order: speed, sequential, crowding, contrast, consolidation. What each level contained was decided by the company's server and is lost. Proposed contents, all ASSUMPTIONS: speed = patch alone and between neighbours, with the flash shortening 116, 68, 34 ms; sequential = late neighbours, with the delay shortening 150 to 68 ms; crowding = crowds growing from 4 to 11 and the cross; contrast = finer stripes from 2 towards 8 cycles per degree and "which flash was stronger"; consolidation = a mix.
+  - Between sessions (2016): stripe direction changes every 2 sessions; otherwise one setting changes at a time from the last session's results. The levels that trigger a change are ASSUMPTIONS.
+  - Pace setting of five steps that changes only the pause before each trial, one step at a time between sessions (original's program); the lengths are ASSUMPTIONS.
+  - Start-up questions in our own words, kept on the device: glasses worn, year of birth, what the user wants from it, and a reminder to see an eye doctor about any eye condition. Used only for the glasses reminder before a session and the starting size of the first evaluation, as in the original.
+  - A staircase stops at 1% contrast (2016). A pause button, and an automatic pause after 30 seconds without an answer (original's program).
+- 4b, score and follow-up: points and 1 to 3 stars per round and a bonus for training within 2 days (original's rules); a target score (formula is an ASSUMPTION); the program ends after at least 25 sessions when results level off (2016; "level off" needs a definition); an evaluation offered about every 6 sessions (ASSUMPTION); maintenance of 2 short sessions a month afterwards (brief).
+- Decision: the original trained with patches only and used letters only in its tests, while the brief lists three letter exercises. Proposed: program sessions use patches only, and the letter exercises stay available under "Try one exercise".
+- Left for Stage 5 as planned: progress screen, backup, reminders.
+
+### Open questions for Frank
+
+1. Approve the order A, B, C, D and the defaults, or change them.
+2. Plan B: all seven blocks or a short form; black letters or 29%.
+3. Plan D: patches only in program sessions; the proposed contents of the five levels; the split into 4a and 4b.
+4. Still open: redo the vision evaluation once with the ring and the buttons around the picture.
+
+### Questions for the research chat
+
+1. Is the spread of the random wait before a flash given anywhere (range, or even or bell-shaped)?
+2. In "which flash was stronger", how strong was the weaker patch?
+3. The 2015 letter test: black letters or 29% contrast?
+4. Does any source say what the five levels (speed, sequential, crowding, contrast, consolidation) contained, or how many sessions each had?
+5. The 2014 method section could only be read through a summary. Can its training details be confirmed from the paper itself: 6 plus 5 rounds, distances 0 to 4, pedestal at 0, and that the 300/500/800 ms timing is the laboratory test?
+6. The 2016 paper points to a supplementary file. Does it hold the contrast level for moving to finer stripes, or the neighbour distances?
+
+### Known issues
+
+- Unchanged from the entries below.
+
 ## 2027-01-01: Research notes compared; mask-delay check built (version 0.3.4)
 
 ### Current stage and state
