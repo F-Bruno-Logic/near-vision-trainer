@@ -49,14 +49,30 @@ export function checklist() {
   ];
 }
 
+// Where the answer buttons sit. 'around' is the default; the three bottom places stay
+// on offer for anyone who finds a hand over the picture gets in the way.
+export const DEFAULT_ANSWER_LAYOUT = 'around';
+export const ANSWER_LAYOUTS = [
+  { value: 'around', label: 'Around the picture' },
+  { value: 'left', label: 'Bottom left' },
+  { value: 'centre', label: 'Bottom centre' },
+  { value: 'right', label: 'Bottom right' },
+];
+
+export function answerLayoutFrom(prefs) {
+  const wanted = prefs && prefs.answerLayout;
+  return ANSWER_LAYOUTS.some((o) => o.value === wanted) ? wanted : DEFAULT_ANSWER_LAYOUT;
+}
+
+export function answerLayoutLabel(value) {
+  const found = ANSWER_LAYOUTS.find((o) => o.value === value);
+  return found ? found.label.toLowerCase() : 'bottom centre';
+}
+
 export function answerSideField(side, onChange) {
-  return selectField('Answer buttons', [
-    { value: 'left', label: 'Bottom left' },
-    { value: 'centre', label: 'Bottom centre' },
-    { value: 'right', label: 'Bottom right' },
-  ], side, (v) => {
+  return selectField('Answer buttons', ANSWER_LAYOUTS, side, (v) => {
     onChange(v);
-    savePrefs({ answerSide: v });
+    savePrefs({ answerLayout: v });
   });
 }
 

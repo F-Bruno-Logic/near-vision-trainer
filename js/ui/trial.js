@@ -13,6 +13,7 @@
 import { CONFIG } from '../config.js';
 import { h } from './dom.js';
 import { BG_CSS, dpr } from './render.js';
+import { placeAround } from '../logic/buttons.js';
 import { fixationPicture } from './flash.js';
 import { sounds } from './audio.js';
 import { msToFrames } from '../logic/timing.js';
@@ -36,8 +37,9 @@ const KEYS = {
 };
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
-// side: where the answer buttons sit ('left', 'centre' or 'right').
-export function createTrialStage({ side = 'centre', periodMs, ppd }) {
+// side: where the answer buttons sit: 'around' the stimulus, or at the bottom
+// 'left', 'centre' or 'right'.
+export function createTrialStage({ side = 'around', periodMs, ppd }) {
   const hz = 1000 / periodMs;
   const canvas = document.createElement('canvas');
   const progress = h('span', { class: 'trial-progress' });
@@ -70,12 +72,30 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
   let rejectCard = null;  // set while an instruction card is waiting
   let wakeLock = null;
   let closed = false;
+  let sideUsed = side;
+
+  // Put the buttons where asked. 'around' needs room on every side of the stimulus;
+  // on a screen too small for it the buttons go to the bottom centre instead.
+  function placeButtons(rect) {
+    sideUsed = side;
+    if (side === 'around') {
+      const place = placeAround(CONFIG.trial.answersAround, {
+        widthPx: rect.width, heightPx: rect.height, cssPixelsPerDegree: ppd / dpr(),
+      });
+      if (!place.fits) sideUsed = 'centre';
+      overlay.style.setProperty('--arrow-edge', `${place.arrowEdgePx}px`);
+      overlay.style.setProperty('--choice-edge', `${place.choiceEdgePx}px`);
+    }
+    dpad.className = `dpad dpad-side-${sideUsed}`;
+    choice.className = `choice choice-side-${sideUsed}`;
+  }
 
   const fixation = fixationPicture(CONFIG.trial.fixationArmDeg * ppd);
 
   function layout() {
     const ratio = dpr();
     const rect = overlay.getBoundingClientRect();
+    placeButtons(rect);
     w = Math.round(rect.width * ratio);
     hgt = Math.round(rect.height * ratio);
     canvas.width = w;
@@ -423,5 +443,11 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
     document.body.classList.remove('no-scroll');
   }
 
-  return { runTrial, showCard, setProgress, abort, close, get width() { return w; }, get height() { return hgt; } };
+  return {
+    runTrial, showCard, setProgress, abort, close,
+    // Where the buttons actually are, after any fallback for a small screen.
+    answerLayout: () => sideUsed,
+    get width() { return w; },
+    get height() { return hgt; },
+  };
 }

@@ -6,6 +6,7 @@ import * as store from '../store.js';
 import { formatSnellen } from '../logic/units.js';
 import { findBaseline, compareToBaseline } from '../logic/evaluation.js';
 import { exerciseTitle, describePlan } from './train-text.js';
+import { answerLayoutLabel } from '../ui/prep.js';
 
 export function formatDate(iso) {
   const d = new Date(iso);
@@ -52,6 +53,10 @@ function changeLine(text, better) {
   return h('p', { class: cls }, text);
 }
 
+// Records made before version 0.3.1 have no layout: the buttons were at the bottom.
+const layoutOf = (record) => record.answerLayout || 'centre';
+const sameLayout = (a, b) => layoutOf(a) === layoutOf(b);
+
 function changes(record, baseline) {
   if (!baseline || baseline.id === record.id) return { acuity: null, reaction: null, contrast: null };
   const c = compareToBaseline(record, baseline);
@@ -61,10 +66,14 @@ function changes(record, baseline) {
       c.acuityBetter === null ? `No change ${since}.`
         : `${fmt(Math.abs(c.acuityLogMar), 2)} logMAR ${c.acuityBetter ? 'smaller' : 'larger'} ${since}.`,
       c.acuityBetter),
-    reaction: c.reactionMs === null ? null : changeLine(
-      c.reactionBetter === null ? `No change ${since}.`
-        : `${Math.abs(c.reactionMs)} ms ${c.reactionBetter ? 'faster' : 'slower'} ${since}.`,
-      c.reactionBetter),
+    reaction: c.reactionMs === null ? null : [
+      changeLine(
+        c.reactionBetter === null ? `No change ${since}.`
+          : `${Math.abs(c.reactionMs)} ms ${c.reactionBetter ? 'faster' : 'slower'} ${since}.`,
+        c.reactionBetter),
+      sameLayout(record, baseline) ? null : h('p', { class: 'note' },
+        `The answer buttons were ${answerLayoutLabel(layoutOf(baseline))} for the baseline and ${answerLayoutLabel(layoutOf(record))} here. Reaction time includes the hand movement, so these two are not like for like.`),
+    ],
     contrast: c.contrastLogCS === null ? null : changeLine(
       c.contrastBetter === null ? `No change ${since}.`
         : `${fmt(Math.abs(c.contrastLogCS), 2)} log units ${c.contrastBetter ? 'more' : 'less'} sensitive ${since}.`,

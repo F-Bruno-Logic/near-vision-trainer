@@ -2,6 +2,113 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Stage 3 tested on the iPad; answer buttons moved around the picture (version 0.3.1); the original's Android app file examined
+
+### Current stage and state
+
+Stage 3 (training session) was tested by Frank on the iPad and works. Version 0.3.1 moves the answer buttons around the stimulus, as Frank asked. Frank supplied an old Android copy of the original app; it was examined without running it, and it settles many points that were assumptions. Nothing from those findings has been built yet: they are listed below as proposals and wait for Frank's decision. Stage 4 has not started.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 109 pass, 0 fail (`node --test`).
+
+### Frank's test results (Stage 3, version 0.3.0, iPad A16 11-inch, Home Screen app, landscape)
+
+- Full session finished: 178 of 210 right (85%). Time on the exercises 8 min 11 s; about 12 minutes in all including the cards and some interruptions. Not tiring.
+- Flash timing: all 210 trials ran as requested.
+- He could tell when each flash happened. The corner marks and click did not distract.
+- Stop part-way, and closing the app, then Continue: resumed correctly.
+- Yes/No and First/Second are both fine; a mix works.
+- Instructions for "Patch then cover" and "Neighbours then cover" were understood only after doing the exercise. He asked for clearer wording, with options to choose from.
+- Levels reached (settings: 2 cycles per degree, upright, patch flash 116 ms, cover delay 150 ms, neighbours 4 wavelengths, crowd of 8, letter flash 250 ms):
+
+  | Exercise | Level reached | Right |
+  | --- | --- | --- |
+  | Shrinking E | logMAR 0.35 | 16 of 20 |
+  | Striped patch: yes or no | 3.2% | 22 of 25, yes to nothing 0 of 5 |
+  | Striped patch: first or second | 6.3% (rough) | 24 of 25 |
+  | Patch between neighbours | 1.1% | 23 of 25 |
+  | Fading E | 7.1% | 18 of 20 |
+  | Patch in a crowd | 4.5% | 22 of 25, yes to nothing 0 of 5 |
+  | Patch then cover | 3.4% | 18 of 25 |
+  | Neighbours then cover | 32% | 17 of 25 |
+  | Crowded E | logMAR 0.47 | 18 of 20 |
+
+Reading of these results:
+
+- "Striped patch: first or second" ended at 6.3% with 24 of 25 right: 25 trials were too few to get from the 30% start down to his limit. The next session starts lower, so this corrects itself.
+- "Patch between neighbours" reached 1.1%, close to the 1% floor. The floor may be hit in later sessions.
+- "Neighbours then cover" stayed near its 30% start with 17 of 25 right. That fits the unclear instructions, not a visual limit: a patch of 30% contrast is easy to see. See the finding below that the original's "cover" was something else.
+
+### What was built (version 0.3.1)
+
+- **Answer buttons around the picture.** The stimulus stays in the middle. Arrows: up above, down below, left and right at the sides, each 3 degrees (about 21 mm on the iPad) from the middle to the button's near edge. Yes/No and First/Second: one button left, one right, 6 degrees (about 42 mm) from the middle, which clears the largest picture (the crowd of patches with its corner marks).
+- The checklist screen offers "Around the picture" (the default), and the three bottom places as before. The choice is saved as `answerLayout`; the old `answerSide` setting is no longer read, so everyone starts on the new default.
+- On a screen too small for it (a phone), the buttons fall back to the bottom centre.
+- Every saved evaluation and session now records the button layout used (`answerLayout`). Results shows a note when a reaction time is compared with a baseline made with a different layout, because reaction time includes the hand movement. **Frank's baseline (1:08 PM, version 0.2.0) was made with the buttons at the bottom centre.**
+- New files: `js/logic/buttons.js` (placement arithmetic), `tests/buttons.test.js`.
+
+Checks run: 109 unit tests pass; in the desktop preview the arrows and the word buttons sit where computed, a tap on them is taken, the largest picture fits between Yes and No, and a phone-sized window falls back to the bottom.
+
+### Assumptions added or changed (with the config key)
+
+| Config key | Value | Note |
+| --- | --- | --- |
+| `trial.answersAround.arrowsEdgeDeg` | 3 | Distance from the middle to the near edge of each arrow. The layout itself (up at the top, down at the bottom, left and right at the sides, stimulus in the middle) is what the original did; the distance is an assumption. |
+| `trial.answersAround.choiceEdgeDeg` | 6 | Same for Yes/No and First/Second. |
+| `trial.answersAround.minShare` | 0.75 | Below this share of the wanted distance the buttons go to the bottom. |
+
+### Findings from the original's Android app file
+
+Frank supplied an old Android package of the original app (version 1.0.0.27). It was unpacked and read with small read-only decoders written for the purpose; nothing in it was run, and no artwork, sound or text from it is used in this project. Its program code is not obfuscated, so the rules below are read directly from the code unless marked "inferred". **The package holds the rules, not the numbers:** every session (which exercises, how long each flash, how far apart, how faint) was sent by the company's server, which no longer exists. So durations, distances and contrast tables remain the published values or assumptions.
+
+**Training exercises**
+
+- Training used striped patches only. Letters appeared only in the vision evaluation. (The package also mentions "games" inside a session, but holds no game.)
+- One trial builder served every exercise. A session had one answer type for all its blocks: Yes/No, or First/Second.
+- Eleven exercise types, set by which extra patches were added and when:
+
+  | Type | What was shown |
+  | --- | --- |
+  | Single target | The patch alone |
+  | Two patches | A patch in both flashes, stronger in one (which flash looked stronger?) |
+  | Lateral masking | Patch between two neighbours, shown together |
+  | Lateral masking, cross | Patch with four neighbours (two in line, two at right angles), together |
+  | Backward masking | Patch alone, then **two neighbours appear where neighbours would be** |
+  | Backward masking, cross | Patch alone, then four neighbours |
+  | Backward masking on lateral masking | Patch between neighbours, then the neighbours again |
+  | The same, cross | With four neighbours |
+  | Crowding on target | Patch alone, then a square grid of patches around the empty middle |
+  | Crowding on lateral masking | Patch between neighbours, then the grid |
+  | Crowding, backward masking on lateral masking | A further combination |
+
+- **The backward mask was the neighbours arriving late, not something on top of the target.** Nothing was ever drawn over the target's place. This project's "cover" (a bright patch over the target) was an assumption and differs.
+- **The crowd was shown after the target, never with it**, as a grid of 3 by 3 (or larger odd size) with the middle left empty, each patch nudged sideways by a small random amount.
+- Neighbours, mask and crowd patches had the target's size and direction. Directions on offer: 0, 45, 90 and 135 degrees.
+- **Patch shape:** envelope exp(-(x² + y²) / σ²) with σ equal to the wavelength. In this project's formula, exp(-r² / (2σ²)), that is σ = 0.71 wavelengths, not 1. The patch was cut off at 2 wavelengths from its middle. So the original's patches were about 30% narrower than ours.
+- Patches were drawn in 8-bit grey levels around grey 127 with no gamma correction and no dithering, so the faintest possible patch was 1 grey level (about 0.8% in pixel values, roughly double that in light). Sizes were sent in units of 0.332 mm and converted by the phone's pixel density.
+- **Yes/No: the target was present on half the trials**, chosen at random each trial. (This project uses 4 in 5.)
+- **Trial order:** a ring in the middle (not a cross), a blank of fixed length plus a random extra, the flash, then for masked types a gap and the mask. In First/Second trials the second flash followed after a pause, with no ring in between. Then the answer buttons.
+- Every flash, with or without the target, carried two small crosses, upper left and lower right of the middle, about 15 mm away. Nothing but the target was in the middle.
+- Each flash length was rounded up to whole screen refreshes, and 20 ms was added to the length the server sent.
+
+**The adaptive rule in training**
+
+- Three right answers in a row made it one level harder; one wrong answer made it one level easier. Always one level at a time. (Same rule as this project uses; the level tables came from the server.)
+- The starting level of every block came from the server. Nothing was carried over inside the app; the server chose the next session from the results sent to it (inferred).
+- A block ended after a set number of reversals (the first few ignored), or a maximum number of trials, or after a set number of mistakes in a row at the easiest level, or at once after three right in a row at the hardest level.
+- The block's threshold was the plain average of the patch strength at the counted reversals.
+- Reaction time was recorded in training but did not affect the level or the score.
+- Score: points for every right answer, more at harder levels. Stars (1 to 3) came from how far the level moved during the block. A bonus of 10% of the session's points was given when the previous session was no more than 2 days earlier.
+
+**The vision evaluation**
+
+- **Letter size:** the target E sat in the middle of a square grid of Es (the tutorial picture shows 5 by 5), each of the others the same size and turned at random. So the original measured a crowded letter, which is harder than a single letter. The E was flashed for a set time, then removed before the answer. The level moved one size harder after a set number of right answers in a row and one size easier after each mistake. The result was the average over the counted reversals. Which size the test started from depended on the user's age band.
+- **Reaction time:** the E faced only left or right, answered with two buttons, and was flashed for 60 ms. 60 trials, the first 10 with a larger letter as a run-in (50 trials the first time, which also set the contrast). The app reported the average time of the right answers. The "more than half right" pass mark was applied by the server.
+- **Contrast:** one block, fixed letter size, four directions, same adaptive rule over a list of contrasts. Result: the geometric mean of the contrast at the counted reversals.
+- No time limit on an answer. Feedback was a green or red flash of the background plus a sound. Screen brightness was forced to 80% during trials. The stimulus field was a grey disc on a dark surround, in landscape.
+- The answer arrows were four buttons around the ring: up at the top centre, down at the bottom centre, left at the bottom left, right at the bottom right. Yes and First were at the bottom left, No and Second at the bottom right.
+- The server returned the figures shown on the progress screens: an overall score, "comfortable reading" and "smallest font size" in points, contrast sensitivity (index up to 100), reaction time, each as first value, current value and improvement. How the server computed them is not in the package.
+
 ## 2027-01-01: Stage 3 built and published (version 0.3.0), waiting for Frank's iPad test
 
 ### Current stage and state

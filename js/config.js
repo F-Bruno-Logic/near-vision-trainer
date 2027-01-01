@@ -159,6 +159,20 @@ export const CONFIG = {
     feedbackMs: 300,
     gapAfterMs: 250,
     feedbackMarkDeg: 0.5,
+    // Answer buttons placed around the stimulus, which stays in the middle of the
+    // screen. The original app had the same idea (up at the top, down at the bottom,
+    // left and right at the two sides), taken from its screen layout file.
+    // ASSUMPTION (trial.answersAround.*): the distances. Each is from the middle of
+    // the screen to the near edge of a button, and is chosen to clear the largest
+    // stimulus: a crowded letter reaches about 2.1 degrees, a crowd of patches with
+    // its corner marks and flash number about 5.4 degrees.
+    answersAround: {
+      arrowsEdgeDeg: 3,
+      choiceEdgeDeg: 6,
+      // If the screen is too small for this share of the distance, the buttons go
+      // back to the bottom of the screen.
+      minShare: 0.75,
+    },
   },
 
   // Feedback tones. Plain sine tones, not copies of anything.

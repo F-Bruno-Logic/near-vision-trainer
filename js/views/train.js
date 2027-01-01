@@ -8,7 +8,7 @@ import * as store from '../store.js';
 import { unlockAudio, sounds } from '../ui/audio.js';
 import { createTrialStage, TrialAborted } from '../ui/trial.js';
 import { letterPicture, gaborPicture, maskPicture, gaborHalfExtentPx } from '../ui/stimuli.js';
-import { loadPrefs, savePrefs, calibrationNeeded, refreshWarning, checklist, answerSideField, soundTest } from '../ui/prep.js';
+import { loadPrefs, savePrefs, calibrationNeeded, refreshWarning, checklist, answerSideField, answerLayoutFrom, soundTest } from '../ui/prep.js';
 import { minLogMarForDisplay } from '../logic/units.js';
 import { pickDirection } from '../logic/evaluation.js';
 import { createStaircase, currentValue } from '../logic/staircase.js';
@@ -102,13 +102,14 @@ function levelForLog(exercise, value) {
 export function trainView() {
   const box = h('div', { class: 'train' });
   let stage = null;
+  let answerLayoutUsed = null;
   let tryOut = false;
-  let side = 'centre';
+  let side = 'around';
   let plan = defaultPlan(CONFIG);
 
   async function showIntro(message) {
     const prefs = await loadPrefs();
-    side = prefs.answerSide || 'centre';
+    side = answerLayoutFrom(prefs);
     plan = cleanPlan(CONFIG, prefs.trainingPlan);
     const paused = await validPaused();
 
@@ -276,6 +277,7 @@ export function trainView() {
     if (!paused && !isTryOut) await store.clearSessionInProgress();
 
     stage = createTrialStage({ side, periodMs: display.periodMs, ppd });
+    answerLayoutUsed = stage.answerLayout();
     try {
       for (let k = blocks.length; k < exercises.length; k++) {
         const exercise = exercises[k];
@@ -309,6 +311,7 @@ export function trainView() {
       appVersion: VERSION,
       complete: true,
       viewingDistanceMm: CONFIG.viewing.distanceMm,
+      answerLayout: answerLayoutUsed || side,
       plan: sessionPlan,
       device: {
         pxPerMm: display.pxPerMm,

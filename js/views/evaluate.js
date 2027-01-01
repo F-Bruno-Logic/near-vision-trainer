@@ -8,7 +8,7 @@ import * as store from '../store.js';
 import { unlockAudio, sounds } from '../ui/audio.js';
 import { createTrialStage, TrialAborted } from '../ui/trial.js';
 import { letterPicture } from '../ui/stimuli.js';
-import { loadPrefs, calibrationNeeded, refreshWarning, checklist, answerSideField, soundTest } from '../ui/prep.js';
+import { loadPrefs, calibrationNeeded, refreshWarning, checklist, answerSideField, answerLayoutFrom, soundTest } from '../ui/prep.js';
 import { minLogMarForDisplay } from '../logic/units.js';
 import { createStaircase, currentValue, recordResponse, staircaseResult } from '../logic/staircase.js';
 import {
@@ -24,12 +24,13 @@ const HOW_TO_ANSWER = 'Tap the arrow that points the same way as the open side o
 export function evaluateView() {
   const box = h('div', { class: 'evaluate' });
   let stage = null;
+  let answerLayoutUsed = null;
   let demo = false;
-  let side = 'centre';
+  let side = 'around';
 
   async function showIntro(message) {
     const prefs = await loadPrefs();
-    side = prefs.answerSide || 'centre';
+    side = answerLayoutFrom(prefs);
     const baseline = findBaseline(await store.listEvaluations());
 
     const blocked = calibrationNeeded();
@@ -116,6 +117,7 @@ export function evaluateView() {
     let reactionLogMar;
 
     stage = createTrialStage({ side, periodMs: display.periodMs, ppd });
+    answerLayoutUsed = stage.answerLayout();
     try {
       // --- Test 1: smallest readable size ------------------------------------------------
       await stage.showCard({
@@ -224,6 +226,7 @@ export function evaluateView() {
       finishedAt: new Date().toISOString(),
       appVersion: VERSION,
       viewingDistanceMm: CONFIG.viewing.distanceMm,
+      answerLayout: answerLayoutUsed || side,
       device: {
         pxPerMm: display.pxPerMm,
         pixelsPerDegree: ppd,
