@@ -2,6 +2,93 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Stage 2 built and published (version 0.2.0), waiting for Frank's iPad test
+
+### Current stage and state
+
+Stage 2 (vision evaluation) is built and published as version 0.2.0. It has been tried in a desktop browser only. Frank has not yet tested it on the iPad. Stage 3 has not started and waits for Frank's go-ahead.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 83 pass, 0 fail (`node --test`).
+
+### What was built
+
+- **Vision evaluation** (Home > Vision evaluation): a checklist, then three tests with a single tumbling E, both eyes open.
+  1. Smallest readable size: a black E that stays until answered and changes size by the adaptive rule.
+  2. Reaction time: an easy E after a wait of unpredictable length, 24 times; the result is the middle (median) time of the right answers.
+  3. Contrast sensitivity: a large E that stays until answered and fades by the adaptive rule.
+- **Answering**: four large arrow buttons at the bottom of the screen (left, centre or right; the choice is remembered), or the arrow keys on a keyboard. A high tone and a tick for a right answer, a low tone and a cross for a wrong one.
+- **Around the tests**: an instruction card and four unscored warm-up letters before each test; a Stop button (a stopped evaluation is not saved); the screen is kept awake where the browser allows it; a letter shown while the app was in the background is shown again.
+- **Results**: the three measures after each evaluation and on a Results screen (Home > Results). The first saved evaluation is the baseline; later ones show the change from it. Any evaluation can be deleted. The "not a clinical eye exam" notice is on both screens.
+- **Short demo**: a tick-box on the checklist screen runs the same three tests with very few letters and saves nothing.
+- **Adaptive rule as its own module** (`js/logic/staircase.js`), with unit tests, ready to reuse in Stage 3. Scoring and set-up for the evaluation are in `js/logic/evaluation.js`, also unit tested.
+- **Storage**: a second IndexedDB store, `evaluations`. Each record holds the three results, every single answer (letter, direction, answer, time), the device figures (pixels per mm, refresh rate) and a copy of the settings used, so a later backup file can carry everything.
+- **New files**: `js/logic/staircase.js`, `js/logic/evaluation.js`, `js/ui/audio.js`, `js/ui/trial.js`, `js/views/evaluate.js`, `js/views/results.js`, `tests/staircase.test.js`, `tests/evaluation.test.js`.
+
+Checks run before publishing (desktop browser, calibrated with the 264 ppi preset):
+
+- A simulated viewer answered a full evaluation by reading the letters from the screen's pixels. Its true limits were set to logMAR 0.30 for size and 2% for contrast. The app reported logMAR 0.35 and 2.2%, which is where a 3-down 1-up rule should settle (79% correct). Measured on screen, the letters were the requested size and contrast, including the ones under 1%.
+- The evaluation was saved, shown as the baseline, compared correctly with a second record, and deleted.
+- Stop, the demo run, all three button positions and a tablet-sized window were tried.
+
+### Assumptions added or changed (with the config key)
+
+None of the original evaluation's details are published beyond "tumbling E tests for size, reaction time and contrast". Everything below is an assumption. Frank did not answer the optional questions about what he remembers of the original, so these stand until he says otherwise.
+
+| Config key | Value | Note |
+| --- | --- | --- |
+| `adaptive.downAfterCorrect` | 3 | Harder after three right answers in a row, easier after each mistake. Settles near 79% correct. |
+| `adaptive.quickDescent` | on | Until the first mistake, harder after every single right answer. Saves letters. |
+| `adaptive.bigStepUntilReversals` | 2 | Large steps until the second change of direction, small steps after. |
+| `adaptive.stopAfterReversals`, `adaptive.thresholdFromLastReversals` | 8, 6 | A test ends after 8 changes of direction; the result is the mean of the last 6. |
+| `adaptive.maxTrials`, `adaptive.floorStopBlockedMoves`, `adaptive.ceilingStopBlockedMoves` | 60, 2, 3 | Safety limits: letter count, and how often the hardest or easiest level may be hit before the test ends there. |
+| `trial.fixationMs`, `trial.feedbackMs`, `trial.gapAfterMs` | 500, 300, 250 | Cross before each letter, tick or cross after, short pause. |
+| `feedback.*` | 880 Hz for 90 ms, 196 Hz for 220 ms | Plain tones made in the app. |
+| `evaluation.practiceTrials` | 4 | Unscored warm-up letters before each test. |
+| `evaluation.acuity.*` | start logMAR 0.8, steps 0.1 then 0.05, largest 1.0, 100% contrast | Letter stays until answered; no time pressure. |
+| `evaluation.reaction.trials` | 24 | |
+| `evaluation.reaction.sizeAboveAcuityLogMar` | 0.3 | Letter twice as big as the smallest readable size, fixed at the baseline and reused in every later evaluation. |
+| `evaluation.reaction.foreperiodMs` | 600 to 1400 | Random wait before the letter. |
+| `evaluation.reaction.minValidMs`, `timeoutMs`, `minValidTrials` | 150, 3000, 8 | Answers under 150 ms are ignored; no answer in 3 s counts as a miss; at least 8 valid answers for a result. |
+| `evaluation.contrast.*` | letter logMAR 1.0, start 50%, steps 0.2 then 0.1 log units, floor 0.5% | Weber contrast, dark letter. |
+| `evaluation.demo.*` | 2 warm-ups, 6 timed letters, 3 reversals | Demo only; nothing saved. |
+
+Also assumed, with no config key:
+
+- Answers are given with four arrow buttons (or arrow keys), not by swiping.
+- The baseline is the earliest saved evaluation. If it is deleted, the next oldest becomes the baseline.
+- No age figure is shown (the brief says not to invent an age formula).
+
+### Open questions for Frank
+
+1. After the iPad test: are the arrow buttons the right size and in a comfortable place? Would swiping be better?
+2. Is the whole evaluation a reasonable length (aim: 6 to 8 minutes)?
+3. Anything remembered about the original evaluation (one letter or a row, timed or not, what the results screen showed) would replace the assumptions above.
+4. Still open from Stage 1: the Letter E tab, the refresh rate shown on the home screen, and the Surface Book model.
+
+### Questions for the research chat
+
+1. Did the original evaluation show one E or a row or block of Es (crowded)? Was each letter shown briefly or until answered?
+2. How was reaction time measured and scored in the original or in the published studies (letter size, number of trials, mean or median)?
+3. How was contrast sensitivity measured with letters (letter size, step size, stopping rule)?
+4. Which staircase did the published studies use for thresholds (rule, step sizes, number of reversals, how the threshold was taken)?
+5. Earlier questions from Stage 1 (mask, crowding arrangement, grey steps, dither, E polarity, frequency steps) are still open.
+
+### Known issues
+
+- Not yet run on the iPad. Sound, touch timing and the keep-awake feature can behave differently there.
+- Reaction time includes the touchscreen's own delay and about one screen refresh before the letter is visible. It is a trend on one device, not an absolute figure, and should not be compared between the iPad and the Surface.
+- On the iPad the size test cannot go below logMAR -0.05 (one pixel per stroke). A result there is reported as "or smaller".
+- The contrast test has no fixed viewing time, so it measures an unhurried limit. Below about 1% the letter is drawn with noise dither, whose grain is visible close up.
+- A very different brightness or room lighting between evaluations will shift the contrast result. The checklist asks for the same set-up each time but cannot check it.
+- If the iPad is muted there are no tones; the tick and cross still show.
+- Keeping the screen awake depends on the browser. If it is refused (for example in Low Power Mode) the test still runs.
+- The built-in browser pane in the Claude app still cannot register the service worker for the live site, so offline use of each new version is checked another way.
+
+### Frank's test results
+
+None yet for Stage 2.
+
 ## 2027-01-01: Stage 1 built and tested on the iPad (version 0.1.0)
 
 ### Current stage and state

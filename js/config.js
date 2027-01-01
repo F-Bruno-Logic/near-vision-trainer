@@ -130,4 +130,99 @@ export const CONFIG = {
     interRunMs: 400,
     endBlankMs: 250,
   },
+
+  // The adaptive rule, shared by the evaluation and (from Stage 3) the training.
+  adaptive: {
+    // ASSUMPTION (adaptive.downAfterCorrect): 3-down, 1-up. Harder after three right
+    // answers in a row, easier after each mistake. Settles near 79% correct.
+    downAfterCorrect: 3,
+    // ASSUMPTION (adaptive.quickDescent): until the first mistake, move harder after
+    // every single right answer, to reach the useful range in few trials.
+    quickDescent: true,
+    // ASSUMPTION (adaptive.bigStepUntilReversals): large steps until this many reversals.
+    bigStepUntilReversals: 2,
+    // ASSUMPTION (adaptive.stopAfterReversals, adaptive.thresholdFromLastReversals):
+    // stop after 8 changes of direction; the result is the mean of the last 6.
+    stopAfterReversals: 8,
+    thresholdFromLastReversals: 6,
+    // Safety limits.
+    maxTrials: 60,
+    floorStopBlockedMoves: 2,
+    ceilingStopBlockedMoves: 3,
+  },
+
+  // One trial: fixation cross, letter, answer, feedback.
+  trial: {
+    // ASSUMPTION (trial.*): timings of the parts around the stimulus.
+    fixationMs: 500,
+    fixationArmDeg: 0.15,
+    feedbackMs: 300,
+    gapAfterMs: 250,
+    feedbackMarkDeg: 0.5,
+  },
+
+  // Feedback tones. Plain sine tones, not copies of anything.
+  feedback: {
+    correctHz: 880,
+    correctMs: 90,
+    wrongHz: 196,
+    wrongMs: 220,
+    volume: 0.2,
+  },
+
+  // The vision evaluation. PUBLISHED in outline only: tumbling-E tests giving the
+  // smallest readable size, reaction time and contrast sensitivity. Every detail below
+  // is an ASSUMPTION.
+  evaluation: {
+    // ASSUMPTION (evaluation.practiceTrials): unscored warm-up letters before each test.
+    practiceTrials: 4,
+
+    acuity: {
+      // ASSUMPTION (evaluation.acuity.*): single black E, on screen until answered.
+      startLogMar: 0.8,
+      maxLogMar: 1.0,
+      bigStepLogMar: 0.1,
+      smallStepLogMar: 0.05,
+      contrast: 1,
+      practiceLogMar: [1.0, 1.0, 0.9, 0.8],
+    },
+
+    reaction: {
+      // ASSUMPTION (evaluation.reaction.*): time to answer an easy letter.
+      trials: 24,
+      // Letter size = smallest readable size + 0.3 logMAR (twice as big), fixed at the
+      // baseline evaluation and reused in every later one.
+      sizeAboveAcuityLogMar: 0.3,
+      fallbackLogMar: 0.7,
+      contrast: 1,
+      // The wait before the letter varies so its arrival cannot be anticipated.
+      foreperiodMs: [600, 1400],
+      // Answers faster than this are anticipations; slower ones count as missed.
+      minValidMs: 150,
+      timeoutMs: 3000,
+      minValidTrials: 8,
+    },
+
+    contrast: {
+      // ASSUMPTION (evaluation.contrast.*): a large E that fades, on screen until answered.
+      letterLogMar: 1.0,
+      startContrast: 0.5,
+      minContrast: 0.005,
+      bigStepLog: 0.2,
+      smallStepLog: 0.1,
+      practiceContrast: [1, 1, 0.5, 0.5],
+    },
+
+    // The short demo run: same screens, far fewer letters, nothing saved.
+    demo: {
+      practiceTrials: 2,
+      reactionTrials: 6,
+      adaptive: {
+        bigStepUntilReversals: 1,
+        stopAfterReversals: 3,
+        thresholdFromLastReversals: 2,
+        maxTrials: 14,
+      },
+    },
+  },
 };

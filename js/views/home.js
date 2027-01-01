@@ -58,8 +58,14 @@ export function homeView() {
 
   const node = h('div', { class: 'home' },
     h('section', { class: 'actions' },
-      h('a', { class: 'btn big', href: '#/calibrate' }, display.calibrated ? 'Recalibrate screen' : 'Calibrate screen'),
-      h('a', { class: 'btn big', href: '#/bench' }, 'Display test bench'),
+      display.calibrated
+        ? h('a', { class: 'btn big primary', href: '#/evaluate' }, 'Vision evaluation')
+        : h('a', { class: 'btn big primary', href: '#/calibrate' }, 'Calibrate screen'),
+      h('a', { class: 'btn big', href: '#/results' }, 'Results'),
+    ),
+    h('section', { class: 'actions' },
+      display.calibrated ? h('a', { class: 'btn', href: '#/calibrate' }, 'Recalibrate screen') : null,
+      h('a', { class: 'btn', href: '#/bench' }, 'Display test bench'),
     ),
 
     h('section', null,

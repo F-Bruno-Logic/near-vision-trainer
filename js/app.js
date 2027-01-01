@@ -7,11 +7,15 @@ import { updater } from './update.js';
 import { homeView } from './views/home.js';
 import { calibrateView } from './views/calibrate.js';
 import { benchView } from './views/bench.js';
+import { evaluateView } from './views/evaluate.js';
+import { resultsView } from './views/results.js';
 
 const routes = {
   home: { title: 'Near Vision Trainer', view: homeView },
   calibrate: { title: 'Screen calibration', view: calibrateView },
   bench: { title: 'Display test bench', view: benchView },
+  evaluate: { title: 'Vision evaluation', view: evaluateView },
+  results: { title: 'Results', view: resultsView },
 };
 
 const root = document.getElementById('app');
