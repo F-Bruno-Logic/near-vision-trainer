@@ -1,9 +1,11 @@
-// Results: the three measures of each saved evaluation, and the change from baseline.
+// Results: the three measures of each saved evaluation with the change from baseline,
+// and the levels reached in each training session.
 
 import { h, fill, button, fmt } from '../ui/dom.js';
 import * as store from '../store.js';
 import { formatSnellen } from '../logic/units.js';
 import { findBaseline, compareToBaseline } from '../logic/evaluation.js';
+import { exerciseTitle, describePlan } from './train-text.js';
 
 export function formatDate(iso) {
   const d = new Date(iso);
@@ -90,24 +92,61 @@ export function evaluationSummary(record, baseline) {
   );
 }
 
+// The level reached in one exercise, in plain words.
+export function levelText(result) {
+  if (result.atCeiling) return 'Not reached: the easiest level was still too hard';
+  if (result.value === null || result.value === undefined) return 'No level';
+  const core = result.unit === 'logMar'
+    ? `logMAR ${fmt(result.value, 2)}`
+    : `${contrastPct(10 ** result.value)} contrast`;
+  if (result.atFloor) return `${core} (the limit of this exercise)`;
+  return result.lowConfidence ? `${core} (rough)` : core;
+}
+
+function duration(ms) {
+  const total = Math.round(ms / 1000);
+  return `${Math.floor(total / 60)} min ${total % 60} s`;
+}
+
+// One training session: totals, then a row per exercise.
+export function sessionSummary(record) {
+  const t = record.totals;
+  const allTrials = record.blocks.flatMap((b) => b.log);
+  const late = allTrials.filter((x) => x.timingOk === false).length;
+  return h('div', { class: 'session-summary' },
+    h('p', null, `${t.correct} of ${t.trials} right (${Math.round(t.accuracy * 100)}%). Time on the exercises: ${duration(record.activeMs)}.`),
+    h('table', { class: 'table' },
+      h('thead', null, h('tr', null, h('th', null, 'Exercise'), h('th', null, 'Level reached'), h('th', null, 'Right'))),
+      h('tbody', null, record.blocks.map((b) => h('tr', null,
+        h('td', null, exerciseTitle(b.id)),
+        h('td', null, levelText(b.result)),
+        h('td', null, `${b.result.correct} of ${b.result.trials}`,
+          b.result.emptyTrials ? h('div', { class: 'note' }, `Yes to nothing: ${b.result.falseAlarms} of ${b.result.emptyTrials}`) : null),
+      ))),
+    ),
+    h('p', { class: 'note' }, late
+      ? `Flash timing: ${late} of ${allTrials.length} trials had a flash that differed from the requested length.`
+      : `Flash timing: all ${allTrials.length} trials ran as requested.`),
+    h('p', { class: 'note' }, `Settings: ${describePlan(record.plan)}.`),
+  );
+}
+
 export function resultsView() {
   const box = h('div', { class: 'results-view' }, h('p', null, 'Loading…'));
 
   async function load() {
     const all = await store.listEvaluations();
-    if (!all.length) {
-      fill(box,
-        h('p', null, 'No evaluations saved yet.'),
-        h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/evaluate' }, 'Start a vision evaluation')),
-      );
-      return;
-    }
+    const sessions = await store.listSessions();
     const baseline = findBaseline(all);
     fill(box,
       h('p', { class: 'note' }, 'These figures show a personal trend on this screen. They are not a clinical eye exam.'),
+
+      h('h2', { class: 'results-heading' }, 'Vision evaluations'),
+      all.length ? null : h('p', null, 'No evaluations saved yet.'),
+      all.length ? null : h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/evaluate' }, 'Start a vision evaluation')),
       [...all].reverse().map((rec) => h('section', { class: 'eval' },
         h('div', { class: 'eval-head' },
-          h('h2', null, formatDate(rec.startedAt)),
+          h('h3', null, formatDate(rec.startedAt)),
           rec.id === baseline.id ? h('span', { class: 'tag' }, 'Baseline') : null,
         ),
         evaluationSummary(rec, baseline),
@@ -118,6 +157,21 @@ export function resultsView() {
               : 'Delete this evaluation? This cannot be undone.';
             if (!window.confirm(what)) return;
             await store.deleteEvaluation(rec.id);
+            load();
+          }, 'small'),
+        ),
+      )),
+
+      h('h2', { class: 'results-heading' }, 'Training sessions'),
+      sessions.length ? null : h('p', null, 'No training sessions saved yet.'),
+      sessions.length ? null : h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/train' }, 'Start a training session')),
+      [...sessions].reverse().map((rec, n) => h('details', { class: 'session', open: n === 0 },
+        h('summary', null, `${formatDate(rec.startedAt)} · ${rec.totals.correct} of ${rec.totals.trials} right`),
+        sessionSummary(rec),
+        h('div', { class: 'row' },
+          button('Delete this session', async () => {
+            if (!window.confirm('Delete this training session? This cannot be undone.')) return;
+            await store.deleteSession(rec.id);
             load();
           }, 'small'),
         ),

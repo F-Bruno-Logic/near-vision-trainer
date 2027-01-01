@@ -4,7 +4,7 @@
 // VERSION must match js/version.js, and PRECACHE must list every file the app needs.
 // A unit test (tests/sw.test.js) checks both.
 
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 const CACHE = `nvt-${VERSION}`;
 
 const PRECACHE = [
@@ -27,13 +27,16 @@ const PRECACHE = [
   './js/logic/gabor.js',
   './js/logic/layout.js',
   './js/logic/optotype.js',
+  './js/logic/session.js',
   './js/logic/staircase.js',
   './js/logic/timing.js',
   './js/logic/units.js',
   './js/ui/audio.js',
   './js/ui/dom.js',
   './js/ui/flash.js',
+  './js/ui/prep.js',
   './js/ui/render.js',
+  './js/ui/stimuli.js',
   './js/ui/trial.js',
   './js/views/bench.js',
   './js/views/bench-gabor.js',
@@ -44,6 +47,8 @@ const PRECACHE = [
   './js/views/evaluate.js',
   './js/views/home.js',
   './js/views/results.js',
+  './js/views/train.js',
+  './js/views/train-text.js',
 ];
 
 self.addEventListener('install', (event) => {

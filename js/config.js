@@ -170,6 +170,10 @@ export const CONFIG = {
     wrongHz: 330,
     wrongMs: 250,
     volume: 0.5,
+    // ASSUMPTION (feedback.click*): a quiet tick at the start of each Gabor flash.
+    clickHz: 1200,
+    clickMs: 25,
+    clickVolumeShare: 0.5,
   },
 
   // The vision evaluation. PUBLISHED in outline only: tumbling-E tests giving the
@@ -226,5 +230,99 @@ export const CONFIG = {
         maxTrials: 14,
       },
     },
+  },
+
+  // The training session. PUBLISHED: about 210 trials in about 12 minutes; the stimuli
+  // and timings in the sections above. Everything else here is an ASSUMPTION.
+  training: {
+    // ASSUMPTION (training.exercises): which exercises make up a session, their order,
+    // how each is answered and how many trials each gets (210 in all). The four
+    // conditions of the 2012 lab study are included: target alone, target with flankers,
+    // target with backward mask, flankers with backward mask.
+    //   kind         'letter' or 'gabor'
+    //   adapts       what the staircase changes within the session: 'size' or 'contrast'
+    //   response     'direction' (four arrows), 'yesno' or 'interval' (first or second)
+    //   arrangement  gabor only: 'alone', 'flanked' or 'crowded'
+    //   mask         gabor only: followed by a backward mask
+    //   crowded      letter only: surrounded by four other letters
+    exercises: [
+      { id: 'e-size', kind: 'letter', adapts: 'size', response: 'direction', crowded: false, trials: 20 },
+      { id: 'gabor-yesno', kind: 'gabor', adapts: 'contrast', response: 'yesno', arrangement: 'alone', mask: false, trials: 25 },
+      { id: 'gabor-interval', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'alone', mask: false, trials: 25 },
+      { id: 'gabor-flanked', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', mask: false, trials: 25 },
+      { id: 'e-contrast', kind: 'letter', adapts: 'contrast', response: 'direction', crowded: false, trials: 20 },
+      { id: 'gabor-crowded', kind: 'gabor', adapts: 'contrast', response: 'yesno', arrangement: 'crowded', mask: false, trials: 25 },
+      { id: 'gabor-masked', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'alone', mask: true, trials: 25 },
+      { id: 'gabor-flanked-masked', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', mask: true, trials: 25 },
+      { id: 'e-crowded', kind: 'letter', adapts: 'size', response: 'direction', crowded: true, trials: 20 },
+    ],
+    // The short try-out: this many trials per exercise, nothing saved.
+    tryOutTrials: 5,
+
+    // ASSUMPTION (training.defaults): the settings that stay fixed within a session.
+    // These are the easiest published values. Stage 4 will change them between sessions.
+    defaults: {
+      sfCpd: 2,
+      oriDeg: 0,
+      targetMs: 116,
+      gapMs: 150,
+      flankerDistanceWavelengths: 4,
+      crowdCount: 8,
+      letterMs: 250,
+    },
+    // ASSUMPTION (training.letterDurationsMs): how long a letter is flashed. Not published.
+    letterDurationsMs: [250, 116, 68, 34],
+
+    // ASSUMPTION (training.fixationMs, preStimulusBlankMs): the cross, then a short blank
+    // so the cross does not hide a faint target that follows it in the same place.
+    fixationMs: 400,
+    preStimulusBlankMs: 150,
+    // ASSUMPTION (training.intervalGapMs): blank time between the two flashes of a
+    // first-or-second trial.
+    intervalGapMs: 600,
+
+    // ASSUMPTION (training.catchRate): in yes-or-no exercises, the share of trials with
+    // no target.
+    catchRate: 0.2,
+    // ASSUMPTION (training.falseAlarmCountsAsMistake): saying Yes to nothing moves the
+    // staircase easier, like any mistake, so always answering Yes does not pay.
+    falseAlarmCountsAsMistake: true,
+
+    // ASSUMPTION (training.contrast.*): the contrast staircase for Gabor exercises.
+    // The floor is gabor.contrastFloor (PUBLISHED, 1%).
+    contrast: {
+      startContrast: 0.3,
+      maxContrast: 1,
+      bigStepLog: 0.2,
+      smallStepLog: 0.1,
+    },
+    // ASSUMPTION (training.letters.*): the letter exercises.
+    letters: {
+      startLogMar: 0.8,
+      maxLogMar: 1.0,
+      bigStepLogMar: 0.1,
+      smallStepLogMar: 0.05,
+      contrast: 1,
+      // The fading E: a large letter whose contrast adapts.
+      fadingLogMar: 1.0,
+      fadingStartContrast: 0.5,
+      fadingMinContrast: 0.005,
+    },
+    // ASSUMPTION (training.carryOver.*): from the second session on, an exercise starts
+    // this much easier than the level reached last time with the same settings.
+    carryOver: {
+      contrastEasierLog: 0.2,
+      sizeEasierLogMar: 0.1,
+    },
+
+    // Marks shown during each flash of a Gabor exercise, so the moment is not missed:
+    // four corners well outside the stimulus, and a click.
+    marks: {
+      marginDeg: 0.6,
+      armDeg: 0.35,
+      greyCode: 110,
+    },
+    // A level counts as "at the limit" when this many trials in a row sat there.
+    limitRunTrials: 5,
   },
 };

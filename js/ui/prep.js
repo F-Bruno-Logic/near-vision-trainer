@@ -1,0 +1,80 @@
+// The screen shown before an evaluation or a training session: the checklist, the sound
+// test and the choice of where the answer buttons sit.
+
+import { h, button, selectField, fmt } from './dom.js';
+import { CONFIG } from '../config.js';
+import { display } from '../display.js';
+import * as store from '../store.js';
+import { unlockAudio, audioState, sounds } from './audio.js';
+
+const PREFS_KEY = 'preferences';
+
+export async function loadPrefs() {
+  return (await store.get(PREFS_KEY)) || {};
+}
+
+// Merge a change into the saved preferences.
+export async function savePrefs(patch) {
+  const next = { ...(await loadPrefs()), ...patch };
+  await store.set(PREFS_KEY, next);
+  return next;
+}
+
+// Shown in place of the whole screen when the display has not been calibrated.
+export function calibrationNeeded() {
+  if (display.calibrated) return null;
+  return [
+    h('p', { class: 'warn' }, 'Calibrate the screen first. Without it the sizes on screen would be wrong.'),
+    h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/calibrate' }, 'Calibrate screen')),
+  ];
+}
+
+export function refreshWarning() {
+  if (!display.refresh || display.refreshOk) return null;
+  return h('p', { class: 'warn' },
+    `The screen is refreshing at ${fmt(display.refresh.hz, 1)} Hz, not ${CONFIG.display.expectedRefreshHz}. On an iPad, turn off Low Power Mode before you start.`);
+}
+
+export function checklist() {
+  return [
+    h('h2', null, 'Before you start'),
+    h('ul', { class: 'checks' },
+      h('li', null, 'Take off reading glasses. Distance glasses, if you wear them, stay on.'),
+      h('li', null, 'Hold the screen 40 cm from your eyes. A 40 cm string or ruler helps. Keep that distance throughout.'),
+      h('li', null, 'Dim the room, and avoid reflections on the screen.'),
+      h('li', null, 'True Tone, Night Shift, Low Power Mode and auto-brightness off.'),
+      h('li', null, 'Brightness at the level you always use for this app.'),
+      h('li', null, 'Volume up, if you want to hear whether each answer was right.'),
+    ),
+  ];
+}
+
+export function answerSideField(side, onChange) {
+  return selectField('Answer buttons', [
+    { value: 'left', label: 'Bottom left' },
+    { value: 'centre', label: 'Bottom centre' },
+    { value: 'right', label: 'Bottom right' },
+  ], side, (v) => {
+    onChange(v);
+    savePrefs({ answerSide: v });
+  });
+}
+
+// A button that plays the two feedback tones, and a line saying what should have happened.
+export function soundTest() {
+  const note = h('p', { class: 'note' }, 'Tap Test sound to check that you can hear the tones.');
+  const test = () => {
+    const available = unlockAudio();
+    sounds.correct();
+    setTimeout(() => sounds.wrong(), 450);
+    setTimeout(() => {
+      const state = audioState();
+      note.textContent = !available || state === 'none'
+        ? 'This browser cannot play the tones. The tick and cross still show.'
+        : state === 'running'
+          ? 'You should have heard a high tone, then a low tone. If not, turn the volume up. The tick and cross show either way.'
+          : `The browser has not started sound yet (${state}). Tap Test sound again.`;
+    }, 800);
+  };
+  return [h('div', { class: 'row' }, button('Test sound', test)), note];
+}

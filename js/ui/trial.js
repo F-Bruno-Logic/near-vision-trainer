@@ -1,9 +1,14 @@
-// Full-screen stage for one-letter trials: fixation cross, letter, answer, feedback.
+// Full-screen stage for trials: a timeline of pictures, an answer, feedback.
 //
 // Every picture is built before its trial. Timing is counted in whole frames from
-// requestAnimationFrame timestamps. Answers come from four arrow buttons (or the
-// keyboard's arrow keys) and are timed from the event's own timestamp, which is on the
-// same clock as the frame timestamps.
+// requestAnimationFrame timestamps. Answers come from on-screen buttons (or the
+// keyboard) and are timed from the event's own timestamp, which is on the same clock
+// as the frame timestamps.
+//
+// Three sets of answer buttons:
+//   'arrows'     four arrows (tumbling E)
+//   'yesno'      Yes / No
+//   'intervals'  First / Second
 
 import { CONFIG } from '../config.js';
 import { h } from './dom.js';
@@ -20,7 +25,15 @@ export class TrialAborted extends Error {
 }
 
 const DIRECTION_LABELS = { up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
-const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const CHOICES = {
+  yesno: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }],
+  intervals: [{ value: 'first', label: 'First' }, { value: 'second', label: 'Second' }],
+};
+const KEYS = {
+  arrows: { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' },
+  yesno: { y: 'yes', Y: 'yes', n: 'no', N: 'no', ArrowLeft: 'yes', ArrowRight: 'no' },
+  intervals: { 1: 'first', 2: 'second', ArrowLeft: 'first', ArrowRight: 'second' },
+};
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
 // side: where the answer buttons sit ('left', 'centre' or 'right').
@@ -35,10 +48,13 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
     ['up', 'left', 'right', 'down'].map((dir) => h('button', {
       type: 'button',
       class: `dpad-btn dpad-${dir}`,
-      'data-dir': dir,
+      'data-value': dir,
       'aria-label': DIRECTION_LABELS[dir],
     }, h('span', { class: 'arrow' }))));
-  const overlay = h('div', { class: 'trial-overlay' }, canvas, h('div', { class: 'trial-top' }, stopBtn, progress), card, dpad);
+  const choice = h('div', { class: `choice choice-side-${side}` });
+  choice.hidden = true;
+  const overlay = h('div', { class: 'trial-overlay' },
+    canvas, h('div', { class: 'trial-top' }, stopBtn, progress), card, dpad, choice);
   overlay.style.background = BG_CSS;
   document.body.append(overlay);
   document.body.classList.add('no-scroll');
@@ -46,7 +62,9 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
   const ctx = canvas.getContext('2d', { alpha: false });
   let w = 0;
   let hgt = 0;
-  let shown = { picture: null, mark: null };
+  let shown = { picture: null, mark: null, deco: null };
+  let mode = 'arrows';
+  let cardUp = false;
   let aborted = false;
   let active = null;      // the trial in progress
   let rejectCard = null;  // set while an instruction card is waiting
@@ -65,21 +83,49 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
     canvas.style.width = `${w / ratio}px`;
     canvas.style.height = `${hgt / ratio}px`;
     ctx.imageSmoothingEnabled = false;
-    draw(shown.picture, shown.mark);
+    draw(shown.picture, shown.mark, shown.deco);
   }
 
-  function draw(picture, mark = null) {
-    shown = { picture, mark };
+  // deco: null, or { boxHalfPx, label } for the corner marks around a flash.
+  function draw(picture, mark = null, deco = null) {
+    shown = { picture, mark, deco };
     ctx.fillStyle = BG_CSS;
     ctx.fillRect(0, 0, w, hgt);
     if (picture) {
       // Whole-pixel position, no scaling: the picture's pixels land on screen pixels.
       ctx.drawImage(picture, Math.round((w - picture.width) / 2), Math.round((hgt - picture.height) / 2));
     }
+    if (deco) drawCorners(deco);
     if (mark) drawMark(mark);
   }
 
-  // A tick for right, a cross for wrong, drawn where the letter was.
+  // Four corners well outside the stimulus, and the flash number above them.
+  function drawCorners({ boxHalfPx, label }) {
+    const m = CONFIG.training.marks;
+    const arm = Math.round(m.armDeg * ppd);
+    const thick = Math.max(2, Math.round(ppd * 0.04));
+    const cx = Math.round(w / 2);
+    const cy = Math.round(hgt / 2);
+    const half = Math.round(Math.min(boxHalfPx, w / 2 - thick - 2, hgt / 2 - thick - 2));
+    ctx.fillStyle = `rgb(${m.greyCode}, ${m.greyCode}, ${m.greyCode})`;
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const x = cx + sx * half;
+        const y = cy + sy * half;
+        ctx.fillRect(sx < 0 ? x : x - arm, sy < 0 ? y : y - thick, arm, thick);
+        ctx.fillRect(sx < 0 ? x : x - thick, sy < 0 ? y : y - arm, thick, arm);
+      }
+    }
+    if (label) {
+      const size = Math.round(ppd * 0.6);
+      ctx.font = `600 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(label, cx, Math.max(size + 2, cy - half - Math.round(ppd * 0.15)));
+    }
+  }
+
+  // A tick for right, a cross for wrong, drawn where the stimulus was.
   function drawMark(kind) {
     const size = CONFIG.trial.feedbackMarkDeg * ppd;
     const cx = w / 2;
@@ -104,32 +150,52 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
     ctx.restore();
   }
 
-  function respond(dir, timeStamp) {
-    if (!active || active.phase !== 'stimulus' || active.response) return;
+  function showButtons() {
+    dpad.hidden = cardUp || mode !== 'arrows';
+    choice.hidden = cardUp || mode === 'arrows';
+  }
+
+  function setButtons(next) {
+    if (next === mode) return;
+    mode = next;
+    if (mode !== 'arrows') {
+      choice.replaceChildren(...CHOICES[mode].map((c) => h('button', {
+        type: 'button', class: 'choice-btn', 'data-value': c.value,
+      }, c.label)));
+    }
+    showButtons();
+  }
+
+  function respond(value, timeStamp) {
+    if (!active || !active.accepting || active.response) return;
     const now = performance.now();
     const onClock = timeStamp > 0 && timeStamp <= now + 5 && now - timeStamp < 1000;
-    active.response = { dir, t: onClock ? timeStamp : now };
-    if (dir === active.spec.direction) sounds.correct();
+    active.response = { value, t: onClock ? timeStamp : now };
+    if (value === active.spec.answer) sounds.correct();
     else sounds.wrong();
   }
 
   // --- input -------------------------------------------------------------------------
-  dpad.addEventListener('pointerdown', (e) => {
-    const btn = e.target.closest('[data-dir]');
+  const onPress = (e) => {
+    const btn = e.target.closest('[data-value]');
     if (!btn) return;
     e.preventDefault();
-    respond(btn.dataset.dir, e.timeStamp);
+    respond(btn.dataset.value, e.timeStamp);
     btn.classList.add('pressed');
     setTimeout(() => btn.classList.remove('pressed'), 120);
-  });
+  };
+  dpad.addEventListener('pointerdown', onPress);
+  choice.addEventListener('pointerdown', onPress);
   const onKey = (e) => {
-    const dir = KEYS[e.key];
-    if (!dir) return;
+    const value = KEYS[mode][e.key];
+    if (!value) return;
     e.preventDefault();
-    if (!e.repeat) respond(dir, e.timeStamp);
+    if (!e.repeat) respond(value, e.timeStamp);
   };
   window.addEventListener('keydown', onKey);
-  overlay.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  overlay.addEventListener('touchmove', (e) => {
+    if (!e.target.closest('.trial-card')) e.preventDefault();
+  }, { passive: false });
   overlay.addEventListener('contextmenu', (e) => e.preventDefault());
   stopBtn.addEventListener('click', () => abort());
   const onResize = () => layout();
@@ -158,10 +224,12 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
   }
 
   // Show an instruction card and wait for its button.
-  function showCard({ title, lines = [], button = 'Begin' }) {
+  //   pictures: optional example canvases, each { canvas, caption }
+  function showCard({ title, lines = [], button = 'Begin', pictures = [] }) {
     if (aborted) return Promise.reject(new TrialAborted());
     draw(null);
-    dpad.hidden = true;
+    cardUp = true;
+    showButtons();
     card.hidden = false;
     return new Promise((resolve, reject) => {
       rejectCard = reject;
@@ -170,50 +238,103 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
         rejectCard = null;
         card.hidden = true;
         card.replaceChildren();
-        dpad.hidden = false;
+        cardUp = false;
+        showButtons();
         resolve();
       });
-      card.replaceChildren(h('h2', null, title), ...lines.map((l) => h('p', null, l)), go);
+      const examples = pictures.length ? h('div', { class: 'card-examples' },
+        pictures.map((p) => h('figure', { class: 'card-example' }, p.canvas, p.caption ? h('figcaption', null, p.caption) : null))) : null;
+      card.replaceChildren(h('h2', null, title), ...lines.map((l) => h('p', null, l)), examples || '', go);
+      card.scrollTop = 0;
     });
   }
 
   // Run one trial.
-  //   spec.picture          ready-made canvas of the letter
-  //   spec.direction        the right answer
-  //   spec.fixationFrames   how long the cross shows first (default from config)
-  //   spec.durationFrames   how long the letter stays; null = until answered
-  //   spec.timeoutMs        give up waiting after this long; null = wait
-  // Resolves to { direction, response, correct, rtMs, timedOut, interrupted, ... }.
-  function runTrial(spec) {
+  //
+  // General form:
+  //   spec.phases      [{ name, picture, frames, marks, label, click, accepts, rtOrigin, critical }]
+  //                    picture: a ready-made canvas, 'fixation', or null for blank
+  //                    frames:  whole frames, or null to hold until the answer
+  //   spec.answer      the right answer ('up', 'yes', 'first', ...)
+  //   spec.buttons     'arrows', 'yesno' or 'intervals'
+  //   spec.boxHalfPx   half the side of the corner-mark square
+  //   spec.timeoutMs   give up waiting this long after the rtOrigin phase began; null = wait
+  //   spec.debug       anything; shown to test scripts on localhost only
+  //
+  // Short form for a single letter (used by the evaluation):
+  //   spec.picture, spec.direction, spec.fixationFrames, spec.durationFrames, spec.timeoutMs
+  //
+  // Resolves to { answer, response, correct, rtMs, timedOut, interrupted, phases, ... }.
+  function runTrial(input) {
     if (aborted) return Promise.reject(new TrialAborted());
-    const fixationFrames = spec.fixationFrames ?? msToFrames(CONFIG.trial.fixationMs, hz);
+    const spec = input.phases ? input : {
+      phases: [
+        { name: 'fixation', picture: 'fixation', frames: input.fixationFrames ?? msToFrames(CONFIG.trial.fixationMs, hz) },
+        { name: 'stimulus', picture: input.picture, frames: input.durationFrames ?? null, accepts: true, rtOrigin: true },
+      ],
+      answer: input.direction,
+      buttons: 'arrows',
+      timeoutMs: input.timeoutMs,
+    };
+    const phases = spec.phases;
     const feedbackFrames = msToFrames(CONFIG.trial.feedbackMs, hz);
     const gapFrames = msToFrames(CONFIG.trial.gapAfterMs, hz);
+    setButtons(spec.buttons || 'arrows');
+
     return new Promise((resolve, reject) => {
       const trial = {
-        spec, phase: 'fixation', response: null, interrupted: false,
-        phaseStart: null, onset: null, last: null, cleared: false, timedOut: false,
-        fixationActual: null, longFrames: 0,
+        spec, stage: 'sequence', index: 0, response: null, accepting: false, interrupted: false,
+        phaseStart: null, onset: null, last: null, timedOut: false, actual: [], longFrames: 0,
       };
       active = trial;
-      draw(fixation);
+
+      function enter(k, t) {
+        const ph = phases[k];
+        trial.index = k;
+        trial.phaseStart = t;
+        const picture = ph.picture === 'fixation' ? fixation : ph.picture;
+        draw(picture, null, ph.marks ? { boxHalfPx: spec.boxHalfPx, label: ph.label } : null);
+        if (ph.click) sounds.click();
+        if (ph.rtOrigin) trial.onset = t;
+        if (ph.accepts) {
+          trial.accepting = true;
+          if (LOCAL) {
+            overlay.dataset.answer = spec.answer;
+            overlay.dataset.debug = JSON.stringify(spec.debug ?? null);
+          }
+        }
+      }
 
       function finish() {
         active = null;
-        if (LOCAL) delete overlay.dataset.answer;
+        if (LOCAL) {
+          delete overlay.dataset.answer;
+          delete overlay.dataset.debug;
+        }
         const r = trial.response;
+        const timing = phases.map((ph, k) => ({
+          name: ph.name, requested: ph.frames, actual: trial.actual[k] ?? null, critical: Boolean(ph.critical),
+        }));
+        // Only the flashes themselves are judged; if none is marked, every timed phase is.
+        const judged = timing.some((p) => p.critical) ? timing.filter((p) => p.critical) : timing;
         resolve({
-          direction: spec.direction,
-          response: r ? r.dir : null,
-          correct: Boolean(r && r.dir === spec.direction),
-          rtMs: r && r.t !== null ? r.t - trial.onset : null,
+          answer: spec.answer,
+          direction: spec.answer,
+          response: r ? r.value : null,
+          correct: Boolean(r && r.value === spec.answer),
+          rtMs: r && r.t !== null && trial.onset !== null ? r.t - trial.onset : null,
           timedOut: trial.timedOut,
           interrupted: trial.interrupted,
-          fixationFramesRequested: fixationFrames,
-          fixationFramesActual: trial.fixationActual,
+          phases: timing,
+          timingOk: judged.every((p) => p.requested === null || p.actual === p.requested),
+          fixationFramesRequested: phases[0].frames,
+          fixationFramesActual: trial.actual[0] ?? null,
           longFrames: trial.longFrames,
         });
       }
+
+      // The first picture goes up now; its time is counted from the first frame callback.
+      enter(0, null);
 
       function tick(t) {
         if (aborted) {
@@ -225,39 +346,47 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
           const gap = t - trial.last;
           if (gap > periodMs * 1.5) trial.longFrames += 1;
           // A long stall means the app was in the background: the trial cannot be trusted.
-          if (gap > 250 && trial.phase !== 'feedback' && trial.phase !== 'gap') trial.interrupted = true;
+          if (gap > 250 && (trial.stage === 'sequence' || trial.stage === 'waiting')) trial.interrupted = true;
         }
         trial.last = t;
-        if (trial.phaseStart === null) trial.phaseStart = t;
+        if (trial.phaseStart === null) {
+          trial.phaseStart = t;
+          if (phases[0].rtOrigin) trial.onset = t;
+        }
         const frames = Math.round((t - trial.phaseStart) / periodMs);
 
-        if (trial.phase === 'fixation') {
-          if (frames >= fixationFrames) {
-            draw(spec.picture);
-            trial.fixationActual = frames;
-            trial.phase = 'stimulus';
-            trial.phaseStart = t;
-            trial.onset = t;
-            if (LOCAL) overlay.dataset.answer = spec.direction;
+        if (trial.stage === 'sequence') {
+          const ph = phases[trial.index];
+          if (ph.frames !== null && frames >= ph.frames) {
+            trial.actual[trial.index] = frames;
+            if (trial.index + 1 < phases.length) {
+              enter(trial.index + 1, t);
+            } else {
+              draw(null);
+              trial.stage = 'waiting';
+              trial.phaseStart = t;
+            }
           }
-        } else if (trial.phase === 'stimulus') {
-          if (!trial.response && spec.timeoutMs && t - trial.onset > spec.timeoutMs) {
-            trial.response = { dir: null, t: null };
+        }
+
+        if (trial.stage === 'sequence' || trial.stage === 'waiting') {
+          if (!trial.response && trial.accepting && spec.timeoutMs && trial.onset !== null && t - trial.onset > spec.timeoutMs) {
+            trial.response = { value: null, t: null };
             trial.timedOut = true;
             sounds.wrong();
           }
-          if (trial.response) {
-            draw(null, trial.response.dir === spec.direction ? 'right' : 'wrong');
-            trial.phase = 'feedback';
+          // Feedback waits for the timeline to finish, unless the last picture is held.
+          const held = trial.stage === 'sequence' && phases[trial.index].frames === null;
+          if (trial.response && (trial.stage === 'waiting' || held)) {
+            if (held) trial.actual[trial.index] = frames;
+            draw(null, trial.response.value === spec.answer ? 'right' : 'wrong');
+            trial.stage = 'feedback';
             trial.phaseStart = t;
-          } else if (spec.durationFrames && !trial.cleared && frames >= spec.durationFrames) {
-            draw(null);
-            trial.cleared = true;
           }
-        } else if (trial.phase === 'feedback') {
+        } else if (trial.stage === 'feedback') {
           if (frames >= feedbackFrames) {
             draw(null);
-            trial.phase = 'gap';
+            trial.stage = 'gap';
             trial.phaseStart = t;
           }
         } else if (frames >= gapFrames) {
@@ -294,5 +423,5 @@ export function createTrialStage({ side = 'centre', periodMs, ppd }) {
     document.body.classList.remove('no-scroll');
   }
 
-  return { runTrial, showCard, setProgress, abort, close };
+  return { runTrial, showCard, setProgress, abort, close, get width() { return w; }, get height() { return hgt; } };
 }

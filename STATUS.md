@@ -2,6 +2,112 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Stage 3 built and published (version 0.3.0), waiting for Frank's iPad test
+
+### Current stage and state
+
+Stage 3 (training session) is built and published as version 0.3.0. It has been tried in a desktop browser only. Frank has not yet tested it on the iPad. Stage 4 has not started and waits for Frank's go-ahead.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 105 pass, 0 fail (`node --test`).
+
+### What was built
+
+- **Training session** (Home > Training session): the checklist, then nine exercises one after another, 210 trials in all, then a summary. Each trial is a cross, a brief flash, an answer, then a tone and a tick or cross.
+
+  | # | Exercise (name in the app) | Config id | Answer | Adapts | Trials |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | Shrinking E | `e-size` | Arrow | Size | 20 |
+  | 2 | Striped patch: yes or no | `gabor-yesno` | Yes / No | Contrast | 25 |
+  | 3 | Striped patch: first or second | `gabor-interval` | First / Second | Contrast | 25 |
+  | 4 | Patch between neighbours (lateral masking) | `gabor-flanked` | First / Second | Contrast | 25 |
+  | 5 | Fading E | `e-contrast` | Arrow | Contrast | 20 |
+  | 6 | Patch in a crowd | `gabor-crowded` | Yes / No | Contrast | 25 |
+  | 7 | Patch then cover (backward mask) | `gabor-masked` | First / Second | Contrast | 25 |
+  | 8 | Neighbours then cover (flankers and backward mask) | `gabor-flanked-masked` | First / Second | Contrast | 25 |
+  | 9 | Crowded E | `e-crowded` | Arrow | Size | 20 |
+
+- **Before each exercise**: a card with instructions and a picture of what to look for, shown at true size and much stronger than in the exercise. The card is also the rest point.
+- **Gabor flashes are marked** by four corner marks well outside the stimulus and a quiet click. In first-or-second exercises the two flashes are numbered 1 and 2.
+- **Adaptive rule**: the Stage 2 staircase module, run for a fixed number of trials per exercise. From the second session on, an exercise starts a little easier than the level reached the last time it ran with the same settings.
+- **Pause and continue**: progress is saved after every finished exercise. After Stop, or if the app is closed, the home screen shows "Continue training session" and the session resumes at the exercise that was interrupted.
+- **Short try-out**: five trials per exercise, nothing saved.
+- **Test settings** (folded away on the checklist screen): stripe width, stripe direction, patch flash length, cover delay, neighbour distance, crowd size, letter flash length. They stay fixed for a session. Stage 4 will set them automatically.
+- **Summary and Results**: after a session, and under Home > Results, a table of the level reached and the number right in each exercise, false alarms for the yes-or-no exercises, time spent, whether every flash ran for the requested number of frames, and the settings used.
+- **Storage**: a third IndexedDB store, `sessions`. Each record holds every trial (level, what was shown, answer, time, actual frames per phase), the results per exercise, the plan, the device figures and a copy of the settings used.
+- **New files**: `js/logic/session.js`, `js/ui/stimuli.js`, `js/ui/prep.js`, `js/views/train.js`, `js/views/train-text.js`, `tests/session.test.js`. `js/ui/trial.js` now plays any timeline of pictures and offers three sets of answer buttons; the evaluation uses the same code.
+
+Checks run before publishing (desktop browser, 264 ppi preset, 60 Hz):
+
+- A simulated viewer with known limits (3% contrast for patches, logMAR 0.30 for single letters, 0.40 for crowded letters) ran a full session of 210 trials. Levels reported: patches 2.7% to 4.5%, Shrinking E logMAR 0.35, Crowded E 0.39. That is where the rule should settle.
+- The pictures actually flashed were captured and looked at: target, collinear neighbours, crowd grid with an empty middle on no-target trials, cover, corner marks and flash numbers.
+- Stop after exercise 2, then Continue: the session resumed at exercise 3 and was saved as one session.
+- A second session started each exercise from the first session's level plus the carry-over margin (for example Shrinking E 0.35 then 0.45).
+- Flash lengths matched the request on every flash in the try-out. In the full simulated run, 4 of 210 trials had a phase one frame long in the desktop preview; two were pauses, two were the 250 ms letter.
+- The vision evaluation was run again after the shared trial code changed, and still behaves as before.
+
+### Assumptions added or changed (with the config key)
+
+Only "about 210 trials, about 12 minutes" and the stimulus values are published. Everything below is an assumption.
+
+| Config key | Value | Note |
+| --- | --- | --- |
+| `training.exercises` | the nine rows above, in that order | Which exercises make a session, how each is answered and how many trials each gets. Includes the four conditions of the 2012 lab study. |
+| `training.defaults` | 2 cycles per degree, 0 degrees, target 116 ms, mask gap 150 ms, flankers at 4 wavelengths, crowd of 8, letter 250 ms | The easiest published values. Fixed within a session. |
+| `training.letterDurationsMs` | 250, 116, 68, 34 | Letter flash lengths on offer. Not published. |
+| `training.fixationMs`, `training.preStimulusBlankMs` | 400, 150 | The blank keeps the cross from hiding a faint target in the same place. |
+| `training.intervalGapMs` | 600 | Pause between the two flashes of a first-or-second trial. |
+| `training.catchRate` | 0.2 | Share of no-target trials in yes-or-no exercises. |
+| `training.falseAlarmCountsAsMistake` | true | Yes to nothing moves the staircase easier. |
+| `training.contrast.*` | start 30%, ceiling 100%, steps 0.2 then 0.1 log units | Floor is `gabor.contrastFloor` (published, 1%). |
+| `training.letters.*` | start logMAR 0.8, steps 0.1 then 0.05; fading E at logMAR 1.0 from 50% down to 0.5% | |
+| `training.carryOver.*` | 0.2 log units of contrast, 0.1 logMAR | How much easier the next session starts. |
+| `training.marks.*` | corners 0.6 degrees outside the stimulus, grey level 110 | |
+| `training.limitRunTrials` | 5 | Trials in a row at the hardest or easiest level before it is reported as the limit. |
+| `training.tryOutTrials` | 5 | |
+| `feedback.click*` | 1200 Hz, 25 ms, half volume | The click at each Gabor flash. |
+
+Also assumed, with no config key:
+
+- Within a session only size or contrast adapts. The second thing the brief lists for some exercises (flash length, letter spacing, flanker distance, mask gap) is fixed per session, for Stage 4 to change between sessions.
+- The mask is shown after both flashes of a first-or-second trial, so it cannot give the answer away.
+- In the Crowded E the four surrounding letters point in random directions.
+- Letters are not followed by a mask.
+
+### Open questions for Frank
+
+1. After the iPad test: how long did a full session take, and was it tiring?
+2. Could you tell when each flash happened (corner marks and click)? Are the marks distracting?
+3. Were any instructions unclear, in particular for "Patch then cover" and "Neighbours then cover"?
+4. Yes/No or First/Second: is one of them clearly easier to work with?
+5. What does the summary say about flash timing on the iPad?
+6. Still open: anything remembered about the original sessions; the Letter E tab; the refresh rate on the home screen; the Surface Book model.
+
+### Questions for the research chat
+
+1. Did the original sessions use yes-or-no answers, two flashes with first-or-second, or both? Which tasks used which?
+2. How was a session divided among tasks, and how many trials per task?
+3. Was each flash announced by a sound or a visual cue, and was the fixation mark still visible during the flash?
+4. How long were letters shown in the letter tasks, and were they masked?
+5. In the 2012 study, what exactly was the backward mask (content, contrast, size), and were catch trials used?
+6. How was crowding laid out (positions, spacing, contrast of the surrounding patches)?
+7. Earlier questions from Stages 1 and 2 are still open.
+
+### Known issues
+
+- Not yet run on the iPad.
+- A full session has not been timed with a person. The simulated viewer (which answers in about a tenth of a second) spent 6 minutes 10 seconds on the exercises; a person will take longer, probably 10 to 13 minutes plus reading the cards.
+- One session per day is not enforced. That belongs to Stage 4.
+- The crowd of patches at 2 cycles per degree is about 8 degrees across (58 mm). It fits the iPad. On a small or low-resolution screen it could be cut off.
+- With a crowd size that is not 4 or 8 the crowd is lopsided, because positions are filled in a fixed order.
+- Below about 1% contrast is not reachable for patches (published floor). A viewer who is right every time at 1% is reported as "the limit of this exercise".
+- The click is a cue only; its timing against the flash is not measured.
+- Other known issues are unchanged from the entries below.
+
+### Frank's test results
+
+None yet for Stage 3.
+
 ## 2027-01-01: Stage 2 tested on the iPad; sound fix confirmed (version 0.2.1)
 
 ### Current stage and state

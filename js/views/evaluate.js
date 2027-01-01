@@ -1,15 +1,15 @@
 // Vision evaluation: checklist, three tumbling-E tests, then the results.
 
-import { h, fill, button, selectField, checkField, fmt } from '../ui/dom.js';
+import { h, fill, button, checkField } from '../ui/dom.js';
 import { CONFIG } from '../config.js';
 import { VERSION } from '../version.js';
 import { display } from '../display.js';
 import * as store from '../store.js';
-import { unlockAudio, audioState, sounds } from '../ui/audio.js';
+import { unlockAudio, sounds } from '../ui/audio.js';
 import { createTrialStage, TrialAborted } from '../ui/trial.js';
-import { coverageToCanvas } from '../ui/render.js';
-import { letterField } from '../logic/optotype.js';
-import { logMarToStrokePx, minLogMarForDisplay } from '../logic/units.js';
+import { letterPicture } from '../ui/stimuli.js';
+import { loadPrefs, calibrationNeeded, refreshWarning, checklist, answerSideField, soundTest } from '../ui/prep.js';
+import { minLogMarForDisplay } from '../logic/units.js';
 import { createStaircase, currentValue, recordResponse, staircaseResult } from '../logic/staircase.js';
 import {
   sizeStaircaseOptions, contrastStaircaseOptions, contrastFromLog, logContrastSensitivity,
@@ -17,16 +17,9 @@ import {
 } from '../logic/evaluation.js';
 import { evaluationSummary, formatDate } from './results.js';
 
-const PREFS_KEY = 'preferences';
 const DIRECTIONS = CONFIG.optotype.directions;
 const MAX_REDONE = 5;
 const HOW_TO_ANSWER = 'Tap the arrow that points the same way as the open side of the E.';
-
-// A ready-made picture of one letter, drawn in linear light with exact pixel coverage.
-function letterPicture(logMar, direction, contrast, ppd) {
-  const { field, w, h: hgt } = letterField({ strokePx: logMarToStrokePx(logMar, ppd), direction });
-  return coverageToCanvas(field, w, hgt, contrast, { dither: CONFIG.display.dither, seed: Math.floor(Math.random() * 2 ** 31) });
-}
 
 export function evaluateView() {
   const box = h('div', { class: 'evaluate' });
@@ -35,66 +28,32 @@ export function evaluateView() {
   let side = 'centre';
 
   async function showIntro(message) {
-    const prefs = (await store.get(PREFS_KEY)) || {};
+    const prefs = await loadPrefs();
     side = prefs.answerSide || 'centre';
     const baseline = findBaseline(await store.listEvaluations());
 
-    if (!display.calibrated) {
-      fill(box,
-        h('p', { class: 'warn' }, 'Calibrate the screen first. Without it the letter sizes would be wrong.'),
-        h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/calibrate' }, 'Calibrate screen')),
-      );
+    const blocked = calibrationNeeded();
+    if (blocked) {
+      fill(box, blocked);
       return;
     }
 
-    const soundNote = h('p', { class: 'note' }, 'Tap Test sound to check that you can hear the tones.');
-    const testSound = () => {
-      const available = unlockAudio();
-      sounds.correct();
-      setTimeout(() => sounds.wrong(), 450);
-      setTimeout(() => {
-        const state = audioState();
-        soundNote.textContent = !available || state === 'none'
-          ? 'This browser cannot play the tones. The tick and cross still show.'
-          : state === 'running'
-            ? 'You should have heard a high tone, then a low tone. If not, turn the volume up. The tick and cross show either way.'
-            : `The browser has not started sound yet (${state}). Tap Test sound again.`;
-      }, 800);
-    };
-
     fill(box,
       message ? h('p', { class: 'warn' }, message) : null,
-      display.refresh && !display.refreshOk ? h('p', { class: 'warn' },
-        `The screen is refreshing at ${fmt(display.refresh.hz, 1)} Hz, not ${CONFIG.display.expectedRefreshHz}. On an iPad, turn off Low Power Mode before you start.`) : null,
+      refreshWarning(),
       h('p', null, 'Three short tests with the letter E, about 6 to 8 minutes in all. Keep both eyes open.'),
       h('p', { class: 'note' }, baseline
         ? `Your baseline is from ${formatDate(baseline.startedAt)}. This evaluation will be compared with it.`
         : 'This will be your first evaluation, so it becomes your baseline.'),
 
-      h('h2', null, 'Before you start'),
-      h('ul', { class: 'checks' },
-        h('li', null, 'Take off reading glasses. Distance glasses, if you wear them, stay on.'),
-        h('li', null, 'Hold the screen 40 cm from your eyes. A 40 cm string or ruler helps. Keep that distance throughout.'),
-        h('li', null, 'Dim the room, and avoid reflections on the screen.'),
-        h('li', null, 'True Tone, Night Shift, Low Power Mode and auto-brightness off.'),
-        h('li', null, 'Brightness at the level you always use for this app.'),
-        h('li', null, 'Volume up, if you want to hear whether each answer was right.'),
-      ),
+      checklist(),
 
       h('h2', null, 'Options'),
       h('div', { class: 'controls' },
-        selectField('Answer buttons', [
-          { value: 'left', label: 'Bottom left' },
-          { value: 'centre', label: 'Bottom centre' },
-          { value: 'right', label: 'Bottom right' },
-        ], side, (v) => {
-          side = v;
-          store.set(PREFS_KEY, { ...prefs, answerSide: v });
-        }),
+        answerSideField(side, (v) => { side = v; }),
         checkField('Short demo (not saved)', demo, (v) => { demo = v; }),
       ),
-      h('div', { class: 'row' }, button('Test sound', testSound)),
-      soundNote,
+      soundTest(),
 
       h('div', { class: 'row' },
         button('Start evaluation', (e) => {

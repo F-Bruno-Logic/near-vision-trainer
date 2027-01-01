@@ -313,7 +313,7 @@ canvas.stim {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.trial-overlay canvas { position: absolute; left: 0; top: 0; display: block; }
+.trial-overlay > canvas { position: absolute; left: 0; top: 0; display: block; }
 .trial-top {
   position: absolute;
   left: calc(12px + env(safe-area-inset-left));
@@ -386,3 +386,51 @@ canvas.stim {
 .dpad-btn.dpad-down .arrow { transform: rotate(180deg); }
 .dpad-btn.dpad-left .arrow { transform: rotate(-90deg); }
 .dpad-btn.dpad-right .arrow { transform: rotate(90deg); }
+
+/* Two-button answers: Yes / No, First / Second */
+.choice {
+  position: absolute;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 14px;
+}
+.choice-side-centre { left: 50%; transform: translateX(-50%); }
+.choice-side-left { left: calc(22px + env(safe-area-inset-left)); }
+.choice-side-right { right: calc(22px + env(safe-area-inset-right)); }
+.choice-btn {
+  min-width: 150px;
+  height: 84px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 600;
+  touch-action: none;
+}
+.choice-btn.pressed, .choice-btn:active { background: #a4a4a4; }
+
+/* Example picture on an instruction card */
+.card-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 10px 0 4px; overflow: auto; }
+.card-example { margin: 0; text-align: center; }
+.card-example canvas { display: block; margin: 0 auto; }
+.eval-head h3 { margin: 8px 0; font-size: 18px; }
+.card-example figcaption { margin-top: 6px; font-size: 14px; color: var(--ink-soft); }
+
+/* Training: intro and results */
+.paused {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+.paused p:first-child { margin-top: 0; }
+.test-settings { margin: 14px 0 6px; }
+.test-settings summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.results-heading { margin-top: 26px; }
+.session { padding: 6px 0; border-top: 1px solid var(--line); }
+.session summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+.session-summary .table td, .session-summary .table th { vertical-align: top; }
+.session-summary .table .note { margin: 2px 0 0; }

@@ -84,6 +84,8 @@ function tone(hz, ms, volume = CONFIG.feedback.volume) {
 export const sounds = {
   correct() { tone(CONFIG.feedback.correctHz, CONFIG.feedback.correctMs); },
   wrong() { tone(CONFIG.feedback.wrongHz, CONFIG.feedback.wrongMs); },
+  // A short tick that marks the moment of a flash.
+  click() { tone(CONFIG.feedback.clickHz, CONFIG.feedback.clickMs, CONFIG.feedback.volume * CONFIG.feedback.clickVolumeShare); },
   finished() {
     tone(660, 120);
     setTimeout(() => tone(880, 180), 140);

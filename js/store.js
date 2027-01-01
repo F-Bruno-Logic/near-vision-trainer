@@ -4,15 +4,21 @@
 // Stores:
 //   settings      key -> value (calibration, preferences)
 //   evaluations   one record per saved vision evaluation, keyed by an automatic id
+//   sessions      one record per finished training session, keyed by an automatic id
+//
+// A training session that was paused part-way is kept under the settings key
+// 'session-in-progress' until it is finished or discarded.
 
 const DB_NAME = 'near-vision-trainer';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const SETTINGS = 'settings';
 const EVALUATIONS = 'evaluations';
+const SESSIONS = 'sessions';
+const IN_PROGRESS = 'session-in-progress';
 
 let dbPromise = null;
 let usingMemory = false;
-const memory = { settings: new Map(), evaluations: new Map(), nextId: 1 };
+const memory = { settings: new Map(), evaluations: new Map(), sessions: new Map(), nextId: 1 };
 
 function open() {
   if (dbPromise) return dbPromise;
@@ -27,6 +33,9 @@ function open() {
       if (!db.objectStoreNames.contains(SETTINGS)) db.createObjectStore(SETTINGS);
       if (!db.objectStoreNames.contains(EVALUATIONS)) {
         db.createObjectStore(EVALUATIONS, { keyPath: 'id', autoIncrement: true });
+      }
+      if (!db.objectStoreNames.contains(SESSIONS)) {
+        db.createObjectStore(SESSIONS, { keyPath: 'id', autoIncrement: true });
       }
     };
     req.onsuccess = () => {
@@ -84,6 +93,38 @@ export async function listEvaluations() {
 
 export function deleteEvaluation(id) {
   return run(EVALUATIONS, 'readwrite', (s) => s.delete(id), () => { memory.evaluations.delete(id); });
+}
+
+// Save a finished training session. Resolves to its new id.
+export function addSession(record) {
+  return run(SESSIONS, 'readwrite', (s) => s.add(record), () => {
+    const id = memory.nextId++;
+    memory.sessions.set(id, { ...record, id });
+    return id;
+  });
+}
+
+// All saved training sessions, oldest first.
+export async function listSessions() {
+  const all = await run(SESSIONS, 'readonly', (s) => s.getAll(), () => [...memory.sessions.values()]);
+  return (all || []).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+}
+
+export function deleteSession(id) {
+  return run(SESSIONS, 'readwrite', (s) => s.delete(id), () => { memory.sessions.delete(id); });
+}
+
+// The paused session, or null.
+export async function getSessionInProgress() {
+  return (await get(IN_PROGRESS)) || null;
+}
+
+export function setSessionInProgress(state) {
+  return set(IN_PROGRESS, state);
+}
+
+export function clearSessionInProgress() {
+  return set(IN_PROGRESS, null);
 }
 
 export function isMemoryOnly() {

@@ -1,0 +1,306 @@
+// The training session: which exercises, in what order, how each trial is laid out in
+// time, how answers move the staircase, and how a block is summed up. No DOM access.
+//
+// A session is a list of blocks, one per exercise. Within a block one thing adapts
+// (letter size or contrast). Everything else (stripe width, direction, flash length,
+// spacing, mask delay) is fixed for the session and held in the "plan".
+
+import { minLogMarForDisplay } from './units.js';
+import { msToFrames } from './timing.js';
+import { createStaircase, currentValue, recordResponse, staircaseResult } from './staircase.js';
+
+const idx = (value, unit) => Math.round(value / unit);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// The exercises of one session, with the trial count for a full run or a short try-out.
+export function sessionExercises(cfg, { tryOut = false } = {}) {
+  return cfg.training.exercises.map((e) => ({ ...e, trials: tryOut ? cfg.training.tryOutTrials : e.trials }));
+}
+
+export function totalTrials(exercises) {
+  return exercises.reduce((sum, e) => sum + e.trials, 0);
+}
+
+// The settings that stay fixed within a session.
+export function defaultPlan(cfg) {
+  return { ...cfg.training.defaults };
+}
+
+// The choices offered for each plan setting.
+export function planChoices(cfg) {
+  return {
+    sfCpd: cfg.gabor.spatialFrequenciesCpd,
+    oriDeg: cfg.gabor.orientationsDeg,
+    targetMs: cfg.timing.targetMs,
+    gapMs: cfg.timing.gapMs,
+    flankerDistanceWavelengths: cfg.flankers.distancesWavelengths,
+    crowdCount: Array.from({ length: cfg.crowding.maxFlankers - cfg.crowding.minFlankers + 1 }, (_, i) => cfg.crowding.minFlankers + i),
+    letterMs: cfg.training.letterDurationsMs,
+  };
+}
+
+// Keep only valid values, falling back to the defaults.
+export function cleanPlan(cfg, plan) {
+  const choices = planChoices(cfg);
+  const out = defaultPlan(cfg);
+  for (const key of Object.keys(out)) {
+    if (plan && choices[key].includes(plan[key])) out[key] = plan[key];
+  }
+  return out;
+}
+
+// The plan settings that matter to one exercise, as a string. Two blocks with the same
+// signature are the same task, so the level reached in one can seed the other.
+export function paramSignature(exercise, plan) {
+  if (exercise.kind === 'letter') {
+    return `${exercise.id}|letterMs=${plan.letterMs}`;
+  }
+  const parts = [`sf=${plan.sfCpd}`, `ori=${plan.oriDeg}`, `targetMs=${plan.targetMs}`];
+  if (exercise.arrangement === 'flanked') parts.push(`dist=${plan.flankerDistanceWavelengths}`);
+  if (exercise.arrangement === 'crowded') parts.push(`crowd=${plan.crowdCount}`);
+  if (exercise.mask) parts.push(`gapMs=${plan.gapMs}`);
+  return `${exercise.id}|${parts.join('|')}`;
+}
+
+// What the staircase value means for this exercise.
+export function levelUnit(exercise) {
+  return exercise.adapts === 'size' ? 'logMar' : 'logContrast';
+}
+
+// Staircase options for one block. The block has a fixed number of trials, so the
+// staircase itself never stops. `previous` is the level reached last time (same units
+// as the staircase value), or null.
+export function blockStaircaseOptions(cfg, exercise, ppd, { previous = null } = {}) {
+  const a = cfg.adaptive;
+  const t = cfg.training;
+  const base = {
+    downAfterCorrect: a.downAfterCorrect,
+    quickDescent: a.quickDescent,
+    bigStepUntilReversals: a.bigStepUntilReversals,
+    thresholdFromLastReversals: a.thresholdFromLastReversals,
+    stopAfterReversals: Infinity,
+    maxTrials: Infinity,
+    floorStopBlockedMoves: Infinity,
+    ceilingStopBlockedMoves: Infinity,
+  };
+
+  if (exercise.adapts === 'size') {
+    const unit = cfg.optotype.logMarStep;
+    const minLogMar = minLogMarForDisplay(ppd, unit, cfg.optotype.minStrokePx);
+    const maxLogMar = Math.max(t.letters.maxLogMar, minLogMar);
+    const start = previous === null ? t.letters.startLogMar : previous + t.carryOver.sizeEasierLogMar;
+    return {
+      ...base,
+      unit,
+      minIndex: idx(minLogMar, unit),
+      maxIndex: idx(maxLogMar, unit),
+      startIndex: idx(clamp(start, minLogMar, maxLogMar), unit),
+      bigSteps: idx(t.letters.bigStepLogMar, unit),
+      smallSteps: idx(t.letters.smallStepLogMar, unit),
+    };
+  }
+
+  const letter = exercise.kind === 'letter';
+  const unit = t.contrast.smallStepLog;
+  const floor = letter ? t.letters.fadingMinContrast : cfg.gabor.contrastFloor;
+  const startContrast = letter ? t.letters.fadingStartContrast : t.contrast.startContrast;
+  const minIndex = Math.ceil(Math.log10(floor) / unit - 1e-9);
+  const maxIndex = Math.floor(Math.log10(t.contrast.maxContrast) / unit + 1e-9);
+  const start = previous === null ? Math.log10(startContrast) : previous + t.carryOver.contrastEasierLog;
+  return {
+    ...base,
+    unit,
+    minIndex,
+    maxIndex,
+    startIndex: clamp(idx(start, unit), minIndex, maxIndex),
+    bigSteps: idx(t.contrast.bigStepLog, unit),
+    smallSteps: 1,
+  };
+}
+
+function shuffle(list, rand) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function longestRun(list, key) {
+  let best = 0;
+  let run = 0;
+  for (let i = 0; i < list.length; i++) {
+    run = i > 0 && list[i][key] === list[i - 1][key] ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+// What each trial of a block holds, decided before the block starts.
+//   yesno:     { present }   the first trial always has the target; no-target trials
+//                            never come twice running
+//   interval:  { interval }  1 or 2, half each, never more than three the same running
+//   direction: {}            the letter's direction is picked trial by trial
+export function planTrials(cfg, exercise, rand = Math.random) {
+  const n = exercise.trials;
+  if (exercise.response === 'yesno') {
+    const catches = Math.min(Math.floor((n - 1) / 2), Math.round(n * cfg.training.catchRate));
+    const base = Array.from({ length: n }, (_, i) => ({ present: i >= catches }));
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const order = shuffle(base, rand);
+      const adjacent = order.some((t, i) => i > 0 && !t.present && !order[i - 1].present);
+      if (order[0].present && !adjacent) return order;
+    }
+    // Fallback that always satisfies the rules: spread the no-target trials evenly.
+    const order = Array.from({ length: n }, () => ({ present: true }));
+    for (let c = 0; c < catches; c++) order[1 + 2 * c] = { present: false };
+    return order;
+  }
+  if (exercise.response === 'interval') {
+    const firsts = Math.floor(n / 2) + (n % 2 && rand() < 0.5 ? 1 : 0);
+    const base = Array.from({ length: n }, (_, i) => ({ interval: i < firsts ? 1 : 2 }));
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const order = shuffle(base, rand);
+      if (longestRun(order, 'interval') <= 3) return order;
+    }
+    return base.map((_, i) => ({ interval: (i % 2) + 1 }));
+  }
+  return Array.from({ length: n }, () => ({}));
+}
+
+// The right answer for a trial.
+export function answerFor(exercise, trial) {
+  if (exercise.response === 'yesno') return trial.present ? 'yes' : 'no';
+  if (exercise.response === 'interval') return trial.interval === 1 ? 'first' : 'second';
+  return trial.direction;
+}
+
+// The timeline of one trial, in whole frames at the screen's refresh rate.
+// Each phase: { name, show, frames, target, marks, label, click, accepts, rtOrigin, critical }
+//   show     'fixation', 'blank', 'stimulus', 'mask' or 'letter'
+//   target   for 'stimulus': whether this flash holds the target
+//   marks    draw the corner marks (Gabor exercises, during each flash)
+//   accepts  answers are accepted from the start of this phase
+//   rtOrigin answer time is counted from the start of this phase
+//   critical its length matters to the result (the letter, the target, the gap before
+//            the mask, the mask); the cross and the pauses are not critical
+// After the last phase the screen is blank until the answer.
+export function trialPhases(cfg, exercise, plan, hz, trial) {
+  const t = cfg.training;
+  const f = (ms) => msToFrames(ms, hz);
+  const phase = (name, show, ms, extra = {}) => ({
+    name, show, frames: f(ms), target: false, marks: false, label: null, click: false, accepts: false, rtOrigin: false, critical: false, ...extra,
+  });
+  const phases = [
+    phase('fixation', 'fixation', t.fixationMs),
+    phase('blank', 'blank', t.preStimulusBlankMs),
+  ];
+
+  if (exercise.kind === 'letter') {
+    phases.push(phase('letter', 'letter', plan.letterMs, { accepts: true, rtOrigin: true, critical: true }));
+    return phases;
+  }
+
+  const maskMs = cfg.timing.maskMs === 'same-as-target' ? plan.targetMs : cfg.timing.maskMs;
+  const flash = (tag, target, label, last) => {
+    const list = [phase(`${tag}target`, 'stimulus', plan.targetMs, {
+      target, marks: true, label, click: true, accepts: last, rtOrigin: last, critical: true,
+    })];
+    if (exercise.mask) {
+      list.push(phase(`${tag}gap`, 'blank', plan.gapMs, { marks: true, label, critical: true }));
+      list.push(phase(`${tag}mask`, 'mask', maskMs, { marks: true, label, critical: true }));
+    }
+    return list;
+  };
+
+  if (exercise.response === 'interval') {
+    phases.push(...flash('first-', trial.interval === 1, '1', false));
+    phases.push(phase('between', 'blank', t.intervalGapMs));
+    phases.push(...flash('second-', trial.interval === 2, '2', true));
+  } else {
+    phases.push(...flash('', trial.present, null, true));
+  }
+  return phases;
+}
+
+// How long a trial's timeline lasts, in milliseconds (not counting the answer).
+export function phasesMs(phases, hz) {
+  return (phases.reduce((sum, p) => sum + p.frames, 0) * 1000) / hz;
+}
+
+// Score an answer and move the staircase. Returns whether the answer was right.
+// In a yes-or-no exercise a right "No" to an empty trial leaves the staircase alone.
+export function applyAnswer(cfg, staircase, exercise, trial, response) {
+  const correct = response !== null && response === answerFor(exercise, trial);
+  if (exercise.response === 'yesno' && !trial.present) {
+    if (!correct && cfg.training.falseAlarmCountsAsMistake) recordResponse(staircase, false);
+    return correct;
+  }
+  recordResponse(staircase, correct);
+  return correct;
+}
+
+// Sum up a finished block.
+//   log: one entry per trial shown, { correct, present? }
+// value is the level reached, in the staircase's own units (logMAR or log10 contrast):
+// the mean of the later reversals, or the last level if there were too few.
+export function blockResult(cfg, exercise, staircase, log) {
+  const o = staircase.options;
+  const r = staircaseResult(staircase);
+  const run = cfg.training.limitRunTrials;
+  const tail = staircase.trials.slice(-run);
+  const full = tail.length === run;
+  const atFloor = full && tail.every((t) => t.index === o.minIndex && t.correct);
+  const atCeiling = full && tail.every((t) => t.index === o.maxIndex) && tail.filter((t) => !t.correct).length >= 2;
+  let value = r.value;
+  if (atFloor) value = Number((o.minIndex * o.unit).toFixed(6));
+  if (atCeiling) value = null;
+
+  const out = {
+    id: exercise.id,
+    unit: levelUnit(exercise),
+    value,
+    lastValue: staircase.trials.length ? currentValue(staircase) : null,
+    atFloor,
+    atCeiling,
+    lowConfidence: !atFloor && !atCeiling && r.reversalsUsed < 2,
+    reversals: r.reversals,
+    trials: log.length,
+    correct: log.filter((t) => t.correct).length,
+  };
+  if (exercise.response === 'yesno') {
+    const present = log.filter((t) => t.present);
+    const absent = log.filter((t) => !t.present);
+    out.hits = present.filter((t) => t.correct).length;
+    out.targetTrials = present.length;
+    out.falseAlarms = absent.filter((t) => !t.correct).length;
+    out.emptyTrials = absent.length;
+  }
+  return out;
+}
+
+// The level to carry into a new block: the level reached in the most recent finished
+// session that ran the same exercise with the same settings. Null if there is none.
+export function findCarryOver(sessions, signature) {
+  const done = sessions
+    .filter((s) => s.complete)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  for (const s of done) {
+    const block = (s.blocks || []).find((b) => b.signature === signature);
+    if (block && block.result) {
+      if (block.result.value !== null && block.result.value !== undefined) return block.result.value;
+      if (block.result.lastValue !== null && block.result.lastValue !== undefined) return block.result.lastValue;
+    }
+  }
+  return null;
+}
+
+// Totals for a session made of finished blocks.
+export function sessionTotals(blocks) {
+  const trials = blocks.reduce((sum, b) => sum + b.result.trials, 0);
+  const correct = blocks.reduce((sum, b) => sum + b.result.correct, 0);
+  return { trials, correct, accuracy: trials ? correct / trials : null };
+}
+
+export { createStaircase, currentValue };

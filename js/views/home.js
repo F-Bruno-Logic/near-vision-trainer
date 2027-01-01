@@ -36,6 +36,10 @@ function calibrationRow() {
 
 export function homeView() {
   const installed = isInstalled();
+  const trainLink = h('a', { class: 'btn big primary', href: '#/train' }, 'Training session');
+  store.getSessionInProgress().then((paused) => {
+    if (paused && paused.blocks && paused.blocks.length) trainLink.textContent = 'Continue training session';
+  }).catch(() => {});
   const storageValue = h('span', { class: 'status-value' }, 'Checking…');
   const storageRow = h('div', { class: 'status-row' }, h('span', { class: 'status-label' }, 'Saved data'), storageValue);
   store.isPersisted().then((p) => {
@@ -58,9 +62,10 @@ export function homeView() {
 
   const node = h('div', { class: 'home' },
     h('section', { class: 'actions' },
-      display.calibrated
-        ? h('a', { class: 'btn big primary', href: '#/evaluate' }, 'Vision evaluation')
-        : h('a', { class: 'btn big primary', href: '#/calibrate' }, 'Calibrate screen'),
+      display.calibrated ? trainLink : h('a', { class: 'btn big primary', href: '#/calibrate' }, 'Calibrate screen'),
+    ),
+    h('section', { class: 'actions' },
+      display.calibrated ? h('a', { class: 'btn big', href: '#/evaluate' }, 'Vision evaluation') : null,
       h('a', { class: 'btn big', href: '#/results' }, 'Results'),
     ),
     h('section', { class: 'actions' },

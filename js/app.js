@@ -9,11 +9,13 @@ import { calibrateView } from './views/calibrate.js';
 import { benchView } from './views/bench.js';
 import { evaluateView } from './views/evaluate.js';
 import { resultsView } from './views/results.js';
+import { trainView } from './views/train.js';
 
 const routes = {
   home: { title: 'Near Vision Trainer', view: homeView },
   calibrate: { title: 'Screen calibration', view: calibrateView },
   bench: { title: 'Display test bench', view: benchView },
+  train: { title: 'Training session', view: trainView },
   evaluate: { title: 'Vision evaluation', view: evaluateView },
   results: { title: 'Results', view: resultsView },
 };
