@@ -2,6 +2,7 @@
 // and the levels reached in each training session.
 
 import { h, fill, button, fmt } from '../ui/dom.js';
+import { CONFIG } from '../config.js';
 import * as store from '../store.js';
 import { formatSnellen } from '../logic/units.js';
 import { findBaseline, compareToBaseline } from '../logic/evaluation.js';
@@ -117,6 +118,12 @@ function duration(ms) {
   return `${Math.floor(total / 60)} min ${total % 60} s`;
 }
 
+// True for a session made with the wider patches of versions before 0.3.3.
+function earlierPatches(record) {
+  const then = record.settings && record.settings.gabor ? record.settings.gabor.sigmaWavelengths : null;
+  return then !== null && Math.abs(then - CONFIG.gabor.sigmaWavelengths) > 1e-6;
+}
+
 // One training session: totals, then a row per exercise.
 export function sessionSummary(record) {
   const t = record.totals;
@@ -137,6 +144,8 @@ export function sessionSummary(record) {
       ? `Flash timing: ${late} of ${allTrials.length} trials had a flash that differed from the requested length.`
       : `Flash timing: all ${allTrials.length} trials ran as requested.`),
     h('p', { class: 'note' }, `Settings: ${describePlan(record.plan)}.`),
+    earlierPatches(record) ? h('p', { class: 'note' },
+      'Made before version 0.3.3, when the striped patches were wider, the cover exercises were different and Yes/No had fewer empty trials. Its patch levels are not like for like with later sessions.') : null,
   );
 }
 

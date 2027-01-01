@@ -5,6 +5,7 @@
 // picture to the screen. Timing is counted in whole frames from requestAnimationFrame
 // timestamps; no timers are involved.
 
+import { CONFIG } from '../config.js';
 import { BG_CSS, dpr } from './render.js';
 import { frameNumberAt, phaseIndexAtFrame } from '../logic/timing.js';
 
@@ -76,19 +77,23 @@ export function createFlashStage() {
   return { run, close, width: w, height: hgt };
 }
 
-// A small dark cross to look at before the flash.
-export function fixationPicture(armPx) {
-  const arm = Math.max(3, Math.round(armPx));
-  const thick = Math.max(2, Math.round(arm / 4));
-  const size = 2 * arm + thick;
+// A thin dark ring to look at before the flash. Nothing is drawn in its middle, where
+// the target will appear.
+export function fixationPicture(ppd) {
+  const ring = CONFIG.trial.fixationRing;
+  const thick = Math.max(2, Math.round(ring.thicknessDeg * ppd));
+  const radius = Math.max(4, (ring.diameterDeg * ppd) / 2);
+  const size = 2 * Math.ceil(radius + thick);
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
   const ctx = c.getContext('2d');
   ctx.fillStyle = BG_CSS;
   ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = 'rgb(0, 0, 0)';
-  ctx.fillRect(arm, 0, thick, size);
-  ctx.fillRect(0, arm, size, thick);
+  ctx.strokeStyle = `rgb(${ring.greyCode}, ${ring.greyCode}, ${ring.greyCode})`;
+  ctx.lineWidth = thick;
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, radius - thick / 2, 0, 2 * Math.PI);
+  ctx.stroke();
   return c;
 }

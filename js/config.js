@@ -4,6 +4,8 @@
 //   PUBLISHED   stated in the 2012 or 2016 paper, or the product FAQ (see BUILD_BRIEF.md)
 //   ASSUMPTION  a stand-in for something never published; the config key is given so it
 //               can be found from STATUS.md and tuned later
+//   ORIGINAL    a rule read from the original app's own program (see STATUS.md). Only
+//               rules are known this way; its numbers came from a server that is gone
 //   BENCH       only used by the display test bench, not by training
 
 export const CONFIG = {
@@ -48,13 +50,16 @@ export const CONFIG = {
     // PUBLISHED: four orientations.
     // ASSUMPTION (gabor.orientationsDeg): 0 means vertical bars; angles turn clockwise.
     orientationsDeg: [0, 45, 90, 135],
-    // ASSUMPTION (gabor.sigmaWavelengths): envelope sigma equals one wavelength.
-    sigmaWavelengths: 1,
+    // ORIGINAL: the original app drew exp(-(x^2 + y^2) / s^2) with s equal to one
+    // wavelength. In this project's formula, exp(-r^2 / (2 sigma^2)), that is
+    // sigma = wavelength / sqrt(2), about 0.71 wavelengths.
+    sigmaWavelengths: Math.SQRT1_2,
     // ASSUMPTION (gabor.phaseDeg): cosine phase, bright bar at the centre.
     phaseDeg: 0,
-    // ASSUMPTION (gabor.cutoffSigmas): the patch is drawn out to 4 sigma. At 3 sigma a
-    // 60% patch still has 0.7% contrast at its edge, which leaves a faint outline.
-    cutoffSigmas: 4,
+    // ORIGINAL: the patch ended 2 wavelengths from its middle (2 * sqrt(2) sigma), where
+    // the envelope is down to 1.8%. ASSUMPTION (gabor.cutoffShape): a round edge; the
+    // original's picture was square.
+    cutoffSigmas: 2 * Math.SQRT2,
     // PUBLISHED: contrast floor of 1%.
     contrastFloor: 0.01,
     // BENCH: contrasts offered on the test bench.
@@ -78,24 +83,35 @@ export const CONFIG = {
     // ASSUMPTION (crowding.spacingWavelengths): centre-to-centre grid spacing. At 3
     // wavelengths the patches merge into one large grating, so 4 is used.
     spacingWavelengths: 4,
-    // ASSUMPTION (crowding.arrangement): positions fill a grid aligned with the target
-    // orientation: the four nearest neighbours first, then the four diagonals, then the
-    // next ring out along the two axes. A draft for Frank to judge.
+    // ORIGINAL: a square grid of patches with the middle left empty (3 by 3 gives 8),
+    // shown after the target and never with it.
+    // ASSUMPTION (crowding.arrangement): for other counts the grid is filled in this
+    // order: the four nearest places, the four diagonals, then the next ring out along
+    // the two axes. The grid is turned with the stripes.
     arrangement: 'grid',
+    // ORIGINAL: each crowd patch is moved sideways by a random amount, fresh each trial.
+    // ASSUMPTION (crowding.jitterWavelengths): up to a quarter of a wavelength each way.
+    jitterWavelengths: 0.25,
   },
 
   mask: {
-    // ASSUMPTION (mask.content): a Gabor at the target position with the target's
-    // frequency and orientation, plus the flankers when the condition has flankers.
+    // ORIGINAL: the backward mask is never drawn at the target's place. It is a pair of
+    // patches where flankers would be, or the crowd, arriving after the target, with
+    // the target's frequency and orientation.
     // ASSUMPTION (mask.contrast): "high contrast" taken as 60%, matching the flankers.
+    // ASSUMPTION (mask.distance): the late pair sits at the flanker distance of the
+    // session. The original took a separate distance from its server.
     contrast: 0.6,
   },
 
   timing: {
-    // PUBLISHED: target and mask durations, and the gap before the mask, in milliseconds.
+    // PUBLISHED: target and mask durations, and the delay of the mask, in milliseconds.
     // They are converted to whole frames at the measured refresh rate.
     targetMs: [34, 68, 116],
-    gapMs: [68, 83, 116, 150],
+    // ORIGINAL: the delay runs from the start of the target to the start of the mask.
+    // The blank between them is the delay minus the target's length, and is left out
+    // when the delay is not longer than the target.
+    maskDelayMs: [68, 83, 116, 150],
     // ASSUMPTION (timing.maskMs): the mask lasts as long as the target.
     maskMs: 'same-as-target',
   },
@@ -124,9 +140,8 @@ export const CONFIG = {
   },
 
   bench: {
-    // BENCH: fixation cross shown before a test flash.
+    // BENCH: how long the fixation ring is shown before a test flash.
     fixationMs: 500,
-    fixationArmDeg: 0.15,
     interRunMs: 400,
     endBlankMs: 250,
   },
@@ -151,11 +166,14 @@ export const CONFIG = {
     ceilingStopBlockedMoves: 3,
   },
 
-  // One trial: fixation cross, letter, answer, feedback.
+  // One trial: fixation ring, letter, answer, feedback.
   trial: {
     // ASSUMPTION (trial.*): timings of the parts around the stimulus.
     fixationMs: 500,
-    fixationArmDeg: 0.15,
+    // ORIGINAL: a ring marks the middle and is gone before the flash; its diameter was
+    // 0.26 inch, which is 0.95 degrees at 40 cm.
+    // ASSUMPTION (trial.fixationRing.thicknessDeg, greyCode): a thin dark line.
+    fixationRing: { diameterDeg: 0.95, thicknessDeg: 0.05, greyCode: 40 },
     feedbackMs: 300,
     gapAfterMs: 250,
     feedbackMarkDeg: 0.5,
@@ -165,7 +183,7 @@ export const CONFIG = {
     // ASSUMPTION (trial.answersAround.*): the distances. Each is from the middle of
     // the screen to the near edge of a button, and is chosen to clear the largest
     // stimulus: a crowded letter reaches about 2.1 degrees, a crowd of patches with
-    // its corner marks and flash number about 5.4 degrees.
+    // its corner marks and flash number about 4.5 degrees.
     answersAround: {
       arrowsEdgeDeg: 3,
       choiceEdgeDeg: 6,
@@ -256,18 +274,21 @@ export const CONFIG = {
     //   kind         'letter' or 'gabor'
     //   adapts       what the staircase changes within the session: 'size' or 'contrast'
     //   response     'direction' (four arrows), 'yesno' or 'interval' (first or second)
-    //   arrangement  gabor only: 'alone', 'flanked' or 'crowded'
-    //   mask         gabor only: followed by a backward mask
+    //   arrangement  gabor only: what is shown with the target: 'alone' or 'flanked'
+    //   after        gabor only: what arrives after the target (the backward mask):
+    //                null, 'flankers' or 'crowd'
     //   crowded      letter only: surrounded by four other letters
+    // The three exercises with something after the target follow the original app.
+    // They have new ids, so results from the earlier "cover" versions stay apart.
     exercises: [
       { id: 'e-size', kind: 'letter', adapts: 'size', response: 'direction', crowded: false, trials: 20 },
-      { id: 'gabor-yesno', kind: 'gabor', adapts: 'contrast', response: 'yesno', arrangement: 'alone', mask: false, trials: 25 },
-      { id: 'gabor-interval', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'alone', mask: false, trials: 25 },
-      { id: 'gabor-flanked', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', mask: false, trials: 25 },
+      { id: 'gabor-yesno', kind: 'gabor', adapts: 'contrast', response: 'yesno', arrangement: 'alone', after: null, trials: 25 },
+      { id: 'gabor-interval', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'alone', after: null, trials: 25 },
+      { id: 'gabor-flanked', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', after: null, trials: 25 },
       { id: 'e-contrast', kind: 'letter', adapts: 'contrast', response: 'direction', crowded: false, trials: 20 },
-      { id: 'gabor-crowded', kind: 'gabor', adapts: 'contrast', response: 'yesno', arrangement: 'crowded', mask: false, trials: 25 },
-      { id: 'gabor-masked', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'alone', mask: true, trials: 25 },
-      { id: 'gabor-flanked-masked', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', mask: true, trials: 25 },
+      { id: 'gabor-then-crowd', kind: 'gabor', adapts: 'contrast', response: 'yesno', arrangement: 'alone', after: 'crowd', trials: 25 },
+      { id: 'gabor-then-flankers', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'alone', after: 'flankers', trials: 25 },
+      { id: 'gabor-flanked-then-flankers', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', after: 'flankers', trials: 25 },
       { id: 'e-crowded', kind: 'letter', adapts: 'size', response: 'direction', crowded: true, trials: 20 },
     ],
     // The short try-out: this many trials per exercise, nothing saved.
@@ -279,7 +300,7 @@ export const CONFIG = {
       sfCpd: 2,
       oriDeg: 0,
       targetMs: 116,
-      gapMs: 150,
+      maskDelayMs: 150,
       flankerDistanceWavelengths: 4,
       crowdCount: 8,
       letterMs: 250,
@@ -287,20 +308,39 @@ export const CONFIG = {
     // ASSUMPTION (training.letterDurationsMs): how long a letter is flashed. Not published.
     letterDurationsMs: [250, 116, 68, 34],
 
-    // ASSUMPTION (training.fixationMs, preStimulusBlankMs): the cross, then a short blank
-    // so the cross does not hide a faint target that follows it in the same place.
+    // ORIGINAL: a ring, then a blank, then the flash. ASSUMPTION (training.fixationMs,
+    // preStimulusBlankMs): their lengths. The original added a random extra to the blank.
     fixationMs: 400,
     preStimulusBlankMs: 150,
     // ASSUMPTION (training.intervalGapMs): blank time between the two flashes of a
     // first-or-second trial.
     intervalGapMs: 600,
 
-    // ASSUMPTION (training.catchRate): in yes-or-no exercises, the share of trials with
-    // no target.
-    catchRate: 0.2,
-    // ASSUMPTION (training.falseAlarmCountsAsMistake): saying Yes to nothing moves the
-    // staircase easier, like any mistake, so always answering Yes does not pay.
-    falseAlarmCountsAsMistake: true,
+    // ORIGINAL: in yes-or-no exercises the target is there on half the trials, and every
+    // answer moves the staircase: a right "No" counts as a right answer, a wrong "Yes"
+    // as a mistake.
+    // ASSUMPTION (training.yesNoOrder): exactly half (the odd trial at random), in a
+    // shuffled order with no more than this many alike in a row. The original drew each
+    // trial at random.
+    targetPresentShare: 0.5,
+    yesNoMaxRun: 3,
+
+    // Practice before an exercise that is new to the user. ORIGINAL in spirit only: the
+    // original showed a tutorial the first time a task appeared.
+    // ASSUMPTION (training.practice.*): a few easy trials that do not count. The first
+    // ones are slow and strong, the rest run at the session's real speed. If fewer
+    // than passCorrect are right, the card and the practice are shown once more.
+    practice: {
+      slowTrials: 2,
+      fastTrials: 2,
+      passCorrect: 3,
+      maxRounds: 2,
+      slow: { targetMs: 500, maskDelayMs: 750, letterMs: 1000 },
+      slowContrast: 0.5,
+      fastContrast: 0.3,
+      letterLogMar: 0.8,
+      letterContrast: 1,
+    },
 
     // ASSUMPTION (training.contrast.*): the contrast staircase for Gabor exercises.
     // The floor is gabor.contrastFloor (PUBLISHED, 1%).

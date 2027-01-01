@@ -91,7 +91,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
     choice.className = `choice choice-side-${sideUsed}`;
   }
 
-  const fixation = fixationPicture(CONFIG.trial.fixationArmDeg * ppd);
+  const fixation = fixationPicture(ppd);
 
   function layout() {
     const ratio = dpr();

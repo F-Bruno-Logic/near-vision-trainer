@@ -3,10 +3,11 @@
 //
 // A session is a list of blocks, one per exercise. Within a block one thing adapts
 // (letter size or contrast). Everything else (stripe width, direction, flash length,
-// spacing, mask delay) is fixed for the session and held in the "plan".
+// spacing, delay of what follows the target) is fixed for the session and held in the
+// "plan".
 
 import { minLogMarForDisplay } from './units.js';
-import { msToFrames } from './timing.js';
+import { msToFrames, maskGapFrames } from './timing.js';
 import { createStaircase, currentValue, recordResponse, staircaseResult } from './staircase.js';
 
 const idx = (value, unit) => Math.round(value / unit);
@@ -32,7 +33,7 @@ export function planChoices(cfg) {
     sfCpd: cfg.gabor.spatialFrequenciesCpd,
     oriDeg: cfg.gabor.orientationsDeg,
     targetMs: cfg.timing.targetMs,
-    gapMs: cfg.timing.gapMs,
+    maskDelayMs: cfg.timing.maskDelayMs,
     flankerDistanceWavelengths: cfg.flankers.distancesWavelengths,
     crowdCount: Array.from({ length: cfg.crowding.maxFlankers - cfg.crowding.minFlankers + 1 }, (_, i) => cfg.crowding.minFlankers + i),
     letterMs: cfg.training.letterDurationsMs,
@@ -51,14 +52,20 @@ export function cleanPlan(cfg, plan) {
 
 // The plan settings that matter to one exercise, as a string. Two blocks with the same
 // signature are the same task, so the level reached in one can seed the other.
-export function paramSignature(exercise, plan) {
+// For patches the signature also holds the patch shape, so a level reached with a
+// differently shaped patch is never carried over.
+export function paramSignature(cfg, exercise, plan) {
   if (exercise.kind === 'letter') {
     return `${exercise.id}|letterMs=${plan.letterMs}`;
   }
-  const parts = [`sf=${plan.sfCpd}`, `ori=${plan.oriDeg}`, `targetMs=${plan.targetMs}`];
-  if (exercise.arrangement === 'flanked') parts.push(`dist=${plan.flankerDistanceWavelengths}`);
-  if (exercise.arrangement === 'crowded') parts.push(`crowd=${plan.crowdCount}`);
-  if (exercise.mask) parts.push(`gapMs=${plan.gapMs}`);
+  const g = cfg.gabor;
+  const parts = [
+    `shape=${g.sigmaWavelengths.toFixed(3)}x${g.cutoffSigmas.toFixed(3)}`,
+    `sf=${plan.sfCpd}`, `ori=${plan.oriDeg}`, `targetMs=${plan.targetMs}`,
+  ];
+  if (exercise.arrangement === 'flanked' || exercise.after === 'flankers') parts.push(`dist=${plan.flankerDistanceWavelengths}`);
+  if (exercise.after === 'crowd') parts.push(`crowd=${plan.crowdCount}`);
+  if (exercise.after) parts.push(`delayMs=${plan.maskDelayMs}`);
   return `${exercise.id}|${parts.join('|')}`;
 }
 
@@ -138,24 +145,21 @@ function longestRun(list, key) {
 }
 
 // What each trial of a block holds, decided before the block starts.
-//   yesno:     { present }   the first trial always has the target; no-target trials
-//                            never come twice running
+//   yesno:     { present }   the target is there on half the trials (the odd one at
+//                            random), never more than three alike running
 //   interval:  { interval }  1 or 2, half each, never more than three the same running
 //   direction: {}            the letter's direction is picked trial by trial
 export function planTrials(cfg, exercise, rand = Math.random) {
   const n = exercise.trials;
   if (exercise.response === 'yesno') {
-    const catches = Math.min(Math.floor((n - 1) / 2), Math.round(n * cfg.training.catchRate));
-    const base = Array.from({ length: n }, (_, i) => ({ present: i >= catches }));
+    const share = n * cfg.training.targetPresentShare;
+    const withTarget = Math.floor(share) + (share % 1 && rand() < share % 1 ? 1 : 0);
+    const base = Array.from({ length: n }, (_, i) => ({ present: i < withTarget }));
     for (let attempt = 0; attempt < 500; attempt++) {
       const order = shuffle(base, rand);
-      const adjacent = order.some((t, i) => i > 0 && !t.present && !order[i - 1].present);
-      if (order[0].present && !adjacent) return order;
+      if (longestRun(order, 'present') <= cfg.training.yesNoMaxRun) return order;
     }
-    // Fallback that always satisfies the rules: spread the no-target trials evenly.
-    const order = Array.from({ length: n }, () => ({ present: true }));
-    for (let c = 0; c < catches; c++) order[1 + 2 * c] = { present: false };
-    return order;
+    return base.map((_, i) => ({ present: i % 2 === 0 }));
   }
   if (exercise.response === 'interval') {
     const firsts = Math.floor(n / 2) + (n % 2 && rand() < 0.5 ? 1 : 0);
@@ -183,15 +187,18 @@ export function answerFor(exercise, trial) {
 //   marks    draw the corner marks (Gabor exercises, during each flash)
 //   accepts  answers are accepted from the start of this phase
 //   rtOrigin answer time is counted from the start of this phase
-//   critical its length matters to the result (the letter, the target, the gap before
-//            the mask, the mask); the cross and the pauses are not critical
+//   critical its length matters to the result (the letter, the target, the blank
+//            before what follows it, and what follows); the ring and the pauses are not
+// 'mask' is what arrives after the target. Its delay is counted from the start of the
+// target, so the blank between them is the delay minus the target's length, and is
+// left out when that is nothing.
 // After the last phase the screen is blank until the answer.
 export function trialPhases(cfg, exercise, plan, hz, trial) {
   const t = cfg.training;
-  const f = (ms) => msToFrames(ms, hz);
-  const phase = (name, show, ms, extra = {}) => ({
-    name, show, frames: f(ms), target: false, marks: false, label: null, click: false, accepts: false, rtOrigin: false, critical: false, ...extra,
+  const phaseOf = (name, show, frames, extra = {}) => ({
+    name, show, frames, target: false, marks: false, label: null, click: false, accepts: false, rtOrigin: false, critical: false, ...extra,
   });
+  const phase = (name, show, ms, extra) => phaseOf(name, show, msToFrames(ms, hz), extra);
   const phases = [
     phase('fixation', 'fixation', t.fixationMs),
     phase('blank', 'blank', t.preStimulusBlankMs),
@@ -207,8 +214,9 @@ export function trialPhases(cfg, exercise, plan, hz, trial) {
     const list = [phase(`${tag}target`, 'stimulus', plan.targetMs, {
       target, marks: true, label, click: true, accepts: last, rtOrigin: last, critical: true,
     })];
-    if (exercise.mask) {
-      list.push(phase(`${tag}gap`, 'blank', plan.gapMs, { marks: true, label, critical: true }));
+    if (exercise.after) {
+      const gap = maskGapFrames(plan.targetMs, plan.maskDelayMs, hz);
+      if (gap > 0) list.push(phaseOf(`${tag}gap`, 'blank', gap, { marks: true, label, critical: true }));
       list.push(phase(`${tag}mask`, 'mask', maskMs, { marks: true, label, critical: true }));
     }
     return list;
@@ -230,15 +238,50 @@ export function phasesMs(phases, hz) {
 }
 
 // Score an answer and move the staircase. Returns whether the answer was right.
-// In a yes-or-no exercise a right "No" to an empty trial leaves the staircase alone.
+// Every answer counts, in every exercise: in a yes-or-no exercise a right "No" is a
+// right answer and a wrong "Yes" is a mistake.
 export function applyAnswer(cfg, staircase, exercise, trial, response) {
   const correct = response !== null && response === answerFor(exercise, trial);
-  if (exercise.response === 'yesno' && !trial.present) {
-    if (!correct && cfg.training.falseAlarmCountsAsMistake) recordResponse(staircase, false);
-    return correct;
-  }
   recordResponse(staircase, correct);
   return correct;
+}
+
+// --- Practice before an exercise that is new to the user -------------------------------
+
+// New means: never practised, and not in any finished session.
+export function needsPractice(exerciseId, sessions, practised) {
+  if ((practised || []).includes(exerciseId)) return false;
+  return !sessions.some((s) => s.complete && (s.blocks || []).some((b) => b.id === exerciseId));
+}
+
+// The practice trials: the slow ones first, in a fixed order (target first, then none;
+// flash 1, then flash 2), then the ones at real speed in a random order.
+export function practiceTrials(cfg, exercise, rand = Math.random) {
+  const p = cfg.training.practice;
+  const make = (i) => {
+    if (exercise.response === 'yesno') return { present: i % 2 === 0 };
+    if (exercise.response === 'interval') return { interval: (i % 2) + 1 };
+    return {};
+  };
+  const group = (n, slow) => Array.from({ length: n }, (_, i) => ({ ...make(i), slow }));
+  return [...group(p.slowTrials, true), ...shuffle(group(p.fastTrials, false), rand)];
+}
+
+// The session's settings, with the long flashes of a slow practice trial.
+export function practicePlan(cfg, plan, slow) {
+  return slow ? { ...plan, ...cfg.training.practice.slow } : plan;
+}
+
+// The easy level of a practice trial, in the staircase's own units.
+export function practiceValue(cfg, exercise, slow) {
+  const p = cfg.training.practice;
+  if (exercise.adapts === 'size') return p.letterLogMar;
+  if (exercise.kind === 'letter') return Math.log10(p.letterContrast);
+  return Math.log10(slow ? p.slowContrast : p.fastContrast);
+}
+
+export function practicePassed(cfg, correct) {
+  return correct >= cfg.training.practice.passCorrect;
 }
 
 // Sum up a finished block.

@@ -1,4 +1,4 @@
-// Where the target, flankers, crowding patches and mask go. No DOM access.
+// Where the target, its flankers, and the patches that arrive after it go. No DOM access.
 // Screen coordinates: x to the right, y downward, in degrees from the target centre.
 
 const RAD = Math.PI / 180;
@@ -56,39 +56,50 @@ export function gaborElement(cfg, { sfCpd, oriDeg, contrast, xDeg = 0, yDeg = 0 
   };
 }
 
-function surroundElements(cfg, { arrangement, sfCpd, oriDeg, flankerDistanceWavelengths, crowdCount }) {
-  const lambdaDeg = 1 / sfCpd;
-  if (arrangement === 'flanked') {
-    return collinearOffsets(oriDeg, flankerDistanceWavelengths * lambdaDeg).map((o) =>
-      gaborElement(cfg, { sfCpd, oriDeg, contrast: cfg.flankers.contrast, ...o }),
-    );
-  }
-  if (arrangement === 'crowded') {
-    return crowdingOffsets(crowdCount, oriDeg, cfg.crowding.spacingWavelengths * lambdaDeg).map((o) =>
-      gaborElement(cfg, { sfCpd, oriDeg, contrast: cfg.crowding.contrast, ...o }),
-    );
-  }
-  if (arrangement === 'alone') return [];
-  throw new RangeError(`unknown arrangement: ${arrangement}`);
+const scaled = (offsets, cfg, spec, contrast) => offsets.map((o) =>
+  gaborElement(cfg, { sfCpd: spec.sfCpd, oriDeg: spec.oriDeg, contrast, ...o }));
+
+function flankerElements(cfg, spec) {
+  const distanceDeg = spec.flankerDistanceWavelengths / spec.sfCpd;
+  return scaled(collinearOffsets(spec.oriDeg, distanceDeg), cfg, spec, cfg.flankers.contrast);
 }
 
-// The target interval. `arrangement` is 'alone', 'flanked' or 'crowded'.
-// With targetPresent false (a catch trial) only the surround is returned.
+// The flash that holds the target. `arrangement` is 'alone' or 'flanked'.
+// With targetPresent false only the flankers (if any) are returned.
 export function buildStimulus(cfg, spec) {
   const { sfCpd, oriDeg, targetContrast, targetPresent = true } = spec;
-  const elements = surroundElements(cfg, spec);
+  if (spec.arrangement !== 'alone' && spec.arrangement !== 'flanked') {
+    throw new RangeError(`unknown arrangement: ${spec.arrangement}`);
+  }
+  const elements = spec.arrangement === 'flanked' ? flankerElements(cfg, spec) : [];
   if (targetPresent && targetContrast > 0) {
     elements.unshift(gaborElement(cfg, { sfCpd, oriDeg, contrast: targetContrast }));
   }
   return elements;
 }
 
-// The backward mask: a Gabor at the target position, plus the flankers when present.
-export function buildMask(cfg, spec) {
-  const { sfCpd, oriDeg } = spec;
-  const arrangement = spec.arrangement === 'flanked' ? 'flanked' : 'alone';
-  return [
-    gaborElement(cfg, { sfCpd, oriDeg, contrast: cfg.mask.contrast }),
-    ...surroundElements(cfg, { ...spec, arrangement }),
-  ];
+// What arrives after the target (the backward mask). Nothing is ever placed on the
+// target itself.
+//   after 'flankers'  two patches where collinear flankers sit
+//   after 'crowd'     the crowd around the empty middle, each patch moved sideways by a
+//                     random amount up to crowding.jitterWavelengths (rand gives 0 to 1)
+export function buildMask(cfg, spec, rand = Math.random) {
+  const lambdaDeg = 1 / spec.sfCpd;
+  if (spec.after === 'flankers') {
+    const distanceDeg = spec.flankerDistanceWavelengths * lambdaDeg;
+    return scaled(collinearOffsets(spec.oriDeg, distanceDeg), cfg, spec, cfg.mask.contrast);
+  }
+  if (spec.after === 'crowd') {
+    const jitterDeg = cfg.crowding.jitterWavelengths * lambdaDeg;
+    const offsets = crowdingOffsets(spec.crowdCount, spec.oriDeg, cfg.crowding.spacingWavelengths * lambdaDeg)
+      .map((o) => ({ xDeg: o.xDeg + (2 * rand() - 1) * jitterDeg, yDeg: o.yDeg }));
+    return scaled(offsets, cfg, spec, cfg.crowding.contrast);
+  }
+  throw new RangeError(`nothing follows the target: ${spec.after}`);
+}
+
+// The same patches with no contrast: they add nothing to a picture but make it as
+// large as the picture they came from, so two pictures line up side by side.
+export function ghosts(elements) {
+  return elements.map((el) => ({ ...el, contrast: 0 }));
 }

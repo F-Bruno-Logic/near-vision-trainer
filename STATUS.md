@@ -2,6 +2,108 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Exercises brought in line with the original (version 0.3.3), waiting for Frank's iPad test
+
+### Current stage and state
+
+Still Stage 3. Frank approved proposals 1 to 5 and 7 from the entry below ("Match the original"), chose the short wording style for the new instruction cards, and accepted the recommended default on four smaller points. All of it is built and published as version 0.3.3. It has not yet been run on the iPad. Stage 4 has not started.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 122 pass, 0 fail (`node --test`).
+
+### Frank's decisions
+
+1. Wording of the new cards: style C (short).
+2. The delay of what follows the patch is counted from the start of the patch, as the original did, not from its end.
+3. Yes/No: exactly half the trials hold the patch, in a shuffled order, never more than three alike in a row.
+4. The crowd's patches are moved sideways by a random amount of up to a quarter of a stripe-width.
+5. The ring is used in the vision evaluation as well.
+
+### What was built
+
+- **The backward mask is now the original's: patches that arrive late beside the target, never on it.** The earlier "cover" (a bright patch on the target's place) is gone.
+  - "Patch then cover" is replaced by **Patch, then neighbours**: the faint patch alone, then two bright patches where neighbours would sit.
+  - "Neighbours then cover" is replaced by **Neighbours twice**: the faint patch between two neighbours, then the two neighbours again.
+- **The crowd comes after the target.** "Patch in a crowd" is replaced by **Patch, then a crowd**: the faint patch alone (or nothing), then eight patches in a 3 by 3 grid with an empty middle. Each crowd patch is moved sideways by its own random amount on every trial.
+- The three replaced exercises have new ids (`gabor-then-flankers`, `gabor-flanked-then-flankers`, `gabor-then-crowd`). Old sessions keep their old names in Results.
+- **Narrower patch.** The envelope is the original's, exp(-r² / wavelength²): sigma is 0.71 wavelengths (was 1) and the patch ends 2 wavelengths from its middle (was 4). At 2 cycles per degree a patch is now 2 degrees across instead of 4.
+- **Timing of what follows.** The delay (68, 83, 116 or 150 ms) runs from the start of the patch. The blank in between is the delay minus the patch's length. With the starting settings (patch 116 ms, delay 150 ms) that is a 33 ms blank, where it was 150 ms before. When the delay is not longer than the patch, there is no blank and the followers come at once.
+- **Yes/No.** The patch is there on half the trials (12 or 13 of 25). Every answer now moves the level: a right "No" counts like any right answer, a wrong "Yes" like any mistake.
+- **A ring instead of a cross** before every flash, in training, the vision evaluation and the test bench: 0.95 degrees across (about 7 mm), thin and dark, with nothing in its middle.
+- **Practice before a new exercise.** An exercise counts as new when it is in no finished session and has not been practised. It then starts with four trials that do not count: two slow and strong (patch and followers half a second each, patch at 50%; letters a full second), then two at the session's real speed (patch at 30%). With fewer than three right, the card is shown again and the practice repeats once. The Options list has "Practice before every exercise" to bring it back at will. Practised exercises are remembered with the other preferences (`practised`).
+- **Instruction cards.** The three new exercises have short cards (style C) and two pictures side by side: what comes first, and what follows. The Yes/No card now says the patch is missing on about half the trials.
+- **Fresh start for patch levels.** The carry-over key of every patch exercise now includes the patch shape, so no level reached with the wider patch is carried into a session. Letter exercises carry over as before.
+- **Results** shows a note under any session made before 0.3.3, saying its patch levels are not like for like with later sessions.
+- A session paused by an earlier version is thrown away on opening Training, because it was started with the wider patch.
+- **Test bench:** the Gabor and Timing tabs show the late neighbours and the crowd in place of the cover and the old crowded layout.
+
+### Assumptions settled, changed or added (with the config key)
+
+Settled by the original's own program (marked ORIGINAL in `js/config.js`; these were assumptions before):
+
+| Config key | Was | Now |
+| --- | --- | --- |
+| `gabor.sigmaWavelengths` | 1 | 0.7071 |
+| `gabor.cutoffSigmas` | 4 sigma (4 wavelengths) | 2.83 sigma (2 wavelengths) |
+| `mask.content` | a Gabor on the target's place | two late patches beside it, or the crowd; nothing on the target |
+| `crowding.arrangement` | shown with the target | shown after the target; 8 patches are a 3 by 3 grid with an empty middle |
+| `timing.gapMs` (blank before the cover) | 68 to 150 ms of blank | replaced by `timing.maskDelayMs`, counted from the start of the target |
+| `training.catchRate` 0.2 and `training.falseAlarmCountsAsMistake` | 1 empty trial in 5; a right "No" did not move the level | replaced by `training.targetPresentShare` 0.5; every answer moves the level |
+| `trial.fixationArmDeg` (a cross) | cross, 0.15 degree arms | replaced by `trial.fixationRing.diameterDeg` 0.95 |
+
+New assumptions:
+
+| Config key | Value | Note |
+| --- | --- | --- |
+| `gabor.cutoffShape` | round | The original's patch picture was square. At the edge the envelope is 1.8%, so a 60% patch ends with a step of about 1% contrast. |
+| `mask.distance` | the session's neighbour distance | The original took a separate distance for the late pair from its server. |
+| `crowding.jitterWavelengths` | 0.25 | Largest sideways shift of a crowd patch, each way. The original's amount came from its server. |
+| `training.yesNoOrder`, `training.yesNoMaxRun` | exactly half, shuffled, at most 3 alike running | The original drew each trial at random. |
+| `trial.fixationRing.thicknessDeg`, `greyCode` | 0.05, 40 | A thin dark line. |
+| `training.practice.*` | 2 slow + 2 fast trials, pass at 3 right, at most 2 rounds; slow flash 500 ms, followers 750 ms after the patch starts, letter 1000 ms; patch 50% then 30%; letter logMAR 0.8 | The original used tutorials; this practice is this project's stand-in. |
+
+Unchanged assumptions that the original shows to be server values: the flash lengths, the delay steps, the mask's length (same as the target), the neighbour distance, the crowd spacing (4 wavelengths) and the contrast steps.
+
+Not taken over from the original: its random extra wait before each flash; its two small crosses beside every flash (this project keeps its four corner marks and the click, which Frank found helpful); adding 20 ms to every flash.
+
+### Checks run
+
+- `node --test`: 122 pass, 0 fail. New or rewritten tests cover: the patch shape against the original's formula; the late neighbours (two patches at the flanker distance, none on the target, at all four directions); the crowd (3 by 3 with an empty middle, sideways shifts within the limit, a different shift for every patch); the delay arithmetic for every published pairing of flash length and delay; the half-and-half Yes/No order; every answer moving the level; always-Yes and always-No both scoring half and never reaching the floor; a simulated Yes/No viewer landing near the true limit; no carry-over from a signature written before 0.3.3 while letters still carry over; the practice rules.
+- **Two full sessions played by a simulated viewer** in a hidden desktop browser (Edge) set to the iPad's screen: 1180 by 820 points, 2 device pixels per point, calibrated at 264 ppi. Before each, one session as saved by version 0.3.0 was put in the store. Results:
+  - The levels reached were near the viewer's true limits (for example Yes/No 2.9% and 4.7% against a true 3%; "Patch, then a crowd" 6.3% and 6.1% against 5%; Crowded E logMAR 0.47 both times against 0.45). With 25 trials an exercise can still land a step or two off, as before.
+  - Every patch exercise started at 30% (no carry-over from the 0.3.0 session). The letter exercises started from the 0.3.0 levels plus the usual margin (Shrinking E at 0.45 after 0.35).
+  - Yes/No blocks held 12 or 13 trials with the patch and 13 or 12 without.
+  - Frames shown per trial, as counted by the app: patch 7, blank 2, followers 7 (116 ms, 33 ms, 116 ms), twice over in First/Second trials.
+  - Practice ran for exactly the three new exercises (2 slow and 2 fast trials each), was recorded as done, and did not come back in the next session.
+  - Stop in the middle of exercise 3, reload, Continue: the session resumed at exercise 3 and was saved once.
+  - A paused session in the format of earlier versions was not offered again.
+  - Results listed the 0.3.0 session under its old exercise names, with the "not like for like" note.
+  - The next session started from the new levels plus the margin, with no practice.
+- **Flash timing in those runs:** 4 of 210 trials in one run, and 6 of 210 in the run where the test script was also copying the screen, had one flash a single frame (17 ms) longer than asked. The app reported each of them. This is the hidden desktop browser dropping a frame now and then; the same drawing code ran 210 of 210 on the iPad in version 0.3.0. **The iPad's own "Flash timing" line is the real check.**
+- Pictures captured during the runs and looked at: the ring; for each new exercise the order ring, blank, faint patch, short blank, followers, with nothing on the target's place; the crowd with its empty middle. The evaluation's short demo ran through with the ring. The test bench shows the late neighbours and the crowd.
+- The instruction cards were photographed at the iPad's size. The first version stacked the two pictures and pushed the Practice button below the edge of the card; fixed, and confirmed that no card needs scrolling.
+- No errors in the browser console during any run.
+
+### What Frank should test on the iPad
+
+See the checklist given in chat. In short: update to 0.3.3, run one full session, and report whether the three new exercises are clear after their practice, whether the ring is comfortable, how Yes/No feels with half the trials empty, the flash timing line, and a photo of the results table.
+
+### Open questions for Frank
+
+1. After the session: are the three new cards and their practice clear enough in the short style?
+2. Is the 33 ms blank before the late neighbours too hard as a starting point? The delay can be lengthened only by shortening the patch, since the published delays end at 150 ms.
+3. Which button arrangement he prefers (still open from 0.3.2), and then a fresh baseline evaluation.
+4. Still open: proposals 6, 8 and 9 (cross of four neighbours and "which flash was stronger"; ending a block by reversals; the crowded-grid evaluation).
+
+### Known issues
+
+- Version 0.3.3 has not been run on the iPad.
+- Patch levels from the session of 1 January (version 0.3.0) are not comparable with later ones, and the three replaced exercises have no earlier level at all.
+- Frank's baseline evaluation was made with a cross and with the buttons at the bottom centre. A new baseline is needed once the button arrangement is chosen.
+- A strong patch (60%) now ends with a faint round edge of about 1% contrast. This follows the original's size; it is the same in both flashes of a trial, so it gives no clue to the answer.
+- With a crowd, the picture is drawn afresh before each trial. On the iPad this should take a few milliseconds between trials; the flash timing line in the results will show if it ever delays a flash.
+- Other known issues are unchanged from the entries below.
+
 ## 2027-01-01: Stage 3 tested on the iPad; answer buttons moved around the picture (version 0.3.2); the original's Android app file examined
 
 ### Current stage and state

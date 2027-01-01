@@ -147,7 +147,7 @@ export function evaluateView() {
       await stage.showCard({
         title: 'Test 2 of 3: reaction time',
         lines: [
-          'Look at the small cross. After a short wait, an easy letter E appears.',
+          'Look at the small ring. After a short wait, an easy letter E appears.',
           HOW_TO_ANSWER,
           'Answer as fast as you can without making mistakes. Keep your finger close to the arrows.',
         ],

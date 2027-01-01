@@ -468,7 +468,9 @@ canvas.stim {
 
 /* Example picture on an instruction card */
 .card-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 10px 0 4px; overflow: auto; }
-.card-example { margin: 0; text-align: center; }
+/* Each picture is as wide as its canvas (at least 150px), and its caption wraps under
+   it, so two pictures fit side by side. */
+.card-example { margin: 0; text-align: center; width: min-content; min-width: 150px; }
 .card-example canvas { display: block; margin: 0 auto; }
 .eval-head h3 { margin: 8px 0; font-size: 18px; }
 .card-example figcaption { margin-top: 6px; font-size: 14px; color: var(--ink-soft); }

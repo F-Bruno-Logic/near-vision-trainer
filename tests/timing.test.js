@@ -7,7 +7,25 @@ const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} is no
 
 test('published durations become the published frame counts at 60 Hz', () => {
   assert.deepEqual(CONFIG.timing.targetMs.map((ms) => t.msToFrames(ms, 60)), [2, 4, 7]);
-  assert.deepEqual(CONFIG.timing.gapMs.map((ms) => t.msToFrames(ms, 60)), [4, 5, 7, 9]);
+  assert.deepEqual(CONFIG.timing.maskDelayMs.map((ms) => t.msToFrames(ms, 60)), [4, 5, 7, 9]);
+});
+
+test('the blank before the mask is the delay from target start minus the target', () => {
+  // 116 ms target (7 frames), mask 150 ms after its start (9 frames): 2 blank frames.
+  assert.equal(t.maskGapFrames(116, 150, 60), 2);
+  // 34 ms target (2 frames), mask at 68 ms (4 frames): 2 blank frames.
+  assert.equal(t.maskGapFrames(34, 68, 60), 2);
+  assert.equal(t.maskGapFrames(34, 150, 60), 7);
+  // A delay no longer than the target leaves no blank: the mask follows at once.
+  assert.equal(t.maskGapFrames(116, 116, 60), 0);
+  assert.equal(t.maskGapFrames(116, 68, 60), 0);
+  // Every published pairing gives a whole, non-negative number of frames.
+  for (const target of CONFIG.timing.targetMs) {
+    for (const delay of CONFIG.timing.maskDelayMs) {
+      const gap = t.maskGapFrames(target, delay, 60);
+      assert.ok(Number.isInteger(gap) && gap >= 0);
+    }
+  }
 });
 
 test('other refresh rates keep the duration, not the frame count', () => {

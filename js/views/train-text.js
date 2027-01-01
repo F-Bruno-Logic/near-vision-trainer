@@ -13,7 +13,7 @@ export const EXERCISE_TEXT = {
   'gabor-yesno': {
     title: 'Striped patch: yes or no',
     lines: [
-      'Four corner marks flash with a click. Inside them, in the middle, there may be a faint striped patch. On some trials there is nothing.',
+      'Four corner marks flash with a click. Inside them, in the middle, there may be a faint striped patch. On about half the trials there is nothing.',
       'Tap Yes if you saw the patch. Tap No if you did not.',
       'The patch gets fainter. Say Yes only when you saw it.',
     ],
@@ -46,32 +46,32 @@ export const EXERCISE_TEXT = {
     ],
     example: 'The letter, shown here at half strength.',
   },
-  'gabor-crowded': {
-    title: 'Patch in a crowd',
+  'gabor-then-crowd': {
+    title: 'Patch, then a crowd',
     lines: [
-      'A group of bright patches flashes. In the middle of the group there may be a faint patch. On some trials the middle is empty.',
-      'Tap Yes if you saw the middle patch. Tap No if you did not.',
-      'Keep looking at the middle. The middle patch gets fainter. Say Yes only when you saw it.',
+      'A faint patch may flash in the middle. Then a crowd of bright patches flashes around the middle, every time.',
+      'Was the faint patch there before the crowd: Yes or No?',
     ],
-    example: 'The middle patch, shown much stronger than in the exercise.',
+    example: 'First: the faint patch, on about half the trials (much stronger here).',
+    exampleThen: 'Then: the crowd, every time.',
   },
-  'gabor-masked': {
-    title: 'Patch then cover',
+  'gabor-then-flankers': {
+    title: 'Patch, then neighbours',
     lines: [
-      'There are two flashes, numbered 1 and 2. Each one ends with a bright patch in the middle (the cover). In one of the two, a faint patch comes just before the cover.',
-      'Tap First or Second to say which flash held the faint patch.',
-      'The faint patch gets fainter. When you cannot tell, guess.',
+      'Two flashes, 1 and 2. Each ends with two bright patches, one each side of the middle.',
+      'In one flash a faint patch shows in the middle first. Which one: First or Second?',
     ],
-    example: 'The faint patch that comes before the cover, shown much stronger.',
+    example: 'First, in one flash only: the faint patch (much stronger here).',
+    exampleThen: 'Then, in both flashes: the two neighbours.',
   },
-  'gabor-flanked-masked': {
-    title: 'Neighbours then cover',
+  'gabor-flanked-then-flankers': {
+    title: 'Neighbours twice',
     lines: [
-      'There are two flashes, numbered 1 and 2. Each shows two bright patches and ends with a bright cover. In one of the two, a faint patch sits between the neighbours just before the cover.',
-      'Tap First or Second to say which flash held the faint middle patch.',
-      'Keep looking at the middle. When you cannot tell, guess.',
+      'Two flashes, 1 and 2. In each, two bright patches show twice in quick succession.',
+      'In one flash a faint patch sits between them the first time. Which one: First or Second?',
     ],
-    example: 'The faint middle patch between its neighbours, shown much stronger.',
+    example: 'The first time, in one flash only: a faint patch in the middle (much stronger here).',
+    exampleThen: 'The second time, in both flashes: the neighbours alone.',
   },
   'e-crowded': {
     title: 'Crowded E',
@@ -84,8 +84,16 @@ export const EXERCISE_TEXT = {
   },
 };
 
+// Exercises of earlier versions, kept so that old results still show their names.
+const EARLIER_TITLES = {
+  'gabor-crowded': 'Patch in a crowd',
+  'gabor-masked': 'Patch then cover',
+  'gabor-flanked-masked': 'Neighbours then cover',
+};
+
 export function exerciseTitle(id) {
-  return EXERCISE_TEXT[id] ? EXERCISE_TEXT[id].title : id;
+  if (EXERCISE_TEXT[id]) return EXERCISE_TEXT[id].title;
+  return EARLIER_TITLES[id] || id;
 }
 
 const ORIENTATION_LABELS = { 0: 'upright stripes', 45: 'stripes tilted 45°', 90: 'level stripes', 135: 'stripes tilted 135°' };
@@ -96,7 +104,10 @@ export function describePlan(plan) {
     `${plan.sfCpd} cycles per degree`,
     ORIENTATION_LABELS[plan.oriDeg] || `${plan.oriDeg}°`,
     `patch flash ${plan.targetMs} ms`,
-    `cover delay ${plan.gapMs} ms`,
+    // Sessions saved before version 0.3.3 had a cover on the target after a blank.
+    plan.maskDelayMs !== undefined
+      ? `what follows the patch starts ${plan.maskDelayMs} ms after it`
+      : `cover after a ${plan.gapMs} ms blank`,
     `neighbours ${plan.flankerDistanceWavelengths} stripe-widths away`,
     `crowd of ${plan.crowdCount}`,
     `letter flash ${plan.letterMs} ms`,

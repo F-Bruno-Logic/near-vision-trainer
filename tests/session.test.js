@@ -27,11 +27,15 @@ test('a session is about 210 trials and covers every exercise in the brief', () 
   has((e) => e.kind === 'letter' && e.adapts === 'size' && e.crowded);
   has((e) => e.kind === 'letter' && e.adapts === 'contrast');
   has((e) => e.kind === 'gabor' && e.response === 'yesno' && e.arrangement === 'alone');
-  has((e) => e.kind === 'gabor' && e.response === 'interval' && e.arrangement === 'alone' && !e.mask);
-  has((e) => e.kind === 'gabor' && e.arrangement === 'flanked' && !e.mask);
-  has((e) => e.kind === 'gabor' && e.arrangement === 'crowded');
-  has((e) => e.kind === 'gabor' && e.arrangement === 'alone' && e.mask);
-  has((e) => e.kind === 'gabor' && e.arrangement === 'flanked' && e.mask);
+  has((e) => e.kind === 'gabor' && e.response === 'interval' && e.arrangement === 'alone' && !e.after);
+  has((e) => e.kind === 'gabor' && e.arrangement === 'flanked' && !e.after);
+  has((e) => e.kind === 'gabor' && e.arrangement === 'alone' && e.after === 'crowd');
+  has((e) => e.kind === 'gabor' && e.arrangement === 'alone' && e.after === 'flankers');
+  has((e) => e.kind === 'gabor' && e.arrangement === 'flanked' && e.after === 'flankers');
+  // The target flash itself holds the target alone or between two flankers, nothing else.
+  for (const e of list.filter((x) => x.kind === 'gabor')) assert.ok(['alone', 'flanked'].includes(e.arrangement));
+  // The earlier "cover" exercises are gone, so their results are never carried over.
+  for (const old of ['gabor-crowded', 'gabor-masked', 'gabor-flanked-masked']) assert.ok(!list.some((e) => e.id === old));
 });
 
 test('try-out is short', () => {
@@ -57,14 +61,38 @@ test('signature changes only with the settings an exercise uses', () => {
   const alone = byId('gabor-interval');
   const letter = byId('e-size');
   const wider = { ...PLAN, flankerDistanceWavelengths: 2 };
-  assert.notEqual(s.paramSignature(flanked, PLAN), s.paramSignature(flanked, wider));
-  assert.equal(s.paramSignature(alone, PLAN), s.paramSignature(alone, wider));
-  assert.equal(s.paramSignature(letter, PLAN), s.paramSignature(letter, { ...PLAN, sfCpd: 8 }));
-  assert.notEqual(s.paramSignature(letter, PLAN), s.paramSignature(letter, { ...PLAN, letterMs: 68 }));
-  assert.notEqual(s.paramSignature(alone, PLAN), s.paramSignature(alone, { ...PLAN, sfCpd: 8 }));
-  const masked = byId('gabor-masked');
-  assert.notEqual(s.paramSignature(masked, PLAN), s.paramSignature(masked, { ...PLAN, gapMs: 68 }));
-  assert.notEqual(s.paramSignature(alone, PLAN), s.paramSignature(byId('gabor-yesno'), PLAN));
+  assert.notEqual(s.paramSignature(CONFIG, flanked, PLAN), s.paramSignature(CONFIG, flanked, wider));
+  assert.equal(s.paramSignature(CONFIG, alone, PLAN), s.paramSignature(CONFIG, alone, wider));
+  assert.equal(s.paramSignature(CONFIG, letter, PLAN), s.paramSignature(CONFIG, letter, { ...PLAN, sfCpd: 8 }));
+  assert.notEqual(s.paramSignature(CONFIG, letter, PLAN), s.paramSignature(CONFIG, letter, { ...PLAN, letterMs: 68 }));
+  assert.notEqual(s.paramSignature(CONFIG, alone, PLAN), s.paramSignature(CONFIG, alone, { ...PLAN, sfCpd: 8 }));
+  const masked = byId('gabor-then-flankers');
+  assert.notEqual(s.paramSignature(CONFIG, masked, PLAN), s.paramSignature(CONFIG, masked, { ...PLAN, maskDelayMs: 68 }));
+  // The late neighbours sit at the flanker distance, so that setting matters here too.
+  assert.notEqual(s.paramSignature(CONFIG, masked, PLAN), s.paramSignature(CONFIG, masked, wider));
+  const crowd = byId('gabor-then-crowd');
+  assert.notEqual(s.paramSignature(CONFIG, crowd, PLAN), s.paramSignature(CONFIG, crowd, { ...PLAN, crowdCount: 4 }));
+  assert.equal(s.paramSignature(CONFIG, crowd, PLAN), s.paramSignature(CONFIG, crowd, wider));
+  assert.notEqual(s.paramSignature(CONFIG, alone, PLAN), s.paramSignature(CONFIG, byId('gabor-yesno'), PLAN));
+});
+
+test('patch levels start afresh when the patch shape changes; letter levels carry over', () => {
+  const wide = { ...CONFIG, gabor: { ...CONFIG.gabor, sigmaWavelengths: 1, cutoffSigmas: 4 } };
+  const patch = byId('gabor-interval');
+  const letter = byId('e-size');
+  const before = s.paramSignature(wide, patch, PLAN);
+  const now = s.paramSignature(CONFIG, patch, PLAN);
+  assert.notEqual(before, now);
+  // A signature as written by versions before 0.3.3 (no shape in it) matches nothing now.
+  const old = 'gabor-interval|sf=2|ori=0|targetMs=116';
+  const sessions = [{ startedAt: '2027-01-01T15:11:00Z', complete: true, blocks: [
+    { id: 'gabor-interval', signature: old, result: { value: -1.2 } },
+    { id: 'e-size', signature: s.paramSignature(wide, letter, PLAN), result: { value: 0.35 } },
+  ] }];
+  assert.equal(s.findCarryOver(sessions, now), null);
+  assert.equal(s.findCarryOver(sessions, s.paramSignature(CONFIG, letter, PLAN)), 0.35);
+  const o = s.blockStaircaseOptions(CONFIG, patch, IPAD, { previous: s.findCarryOver(sessions, now) });
+  near(10 ** (o.startIndex * o.unit), CONFIG.training.contrast.startContrast, 0.02);
 });
 
 test('Gabor contrast staircase: starts near 30%, floor 1%, ceiling 100%, never stops by itself', () => {
@@ -103,17 +131,28 @@ test('carry-over: the next session starts a little easier than the level reached
   assert.equal(low.startIndex, low.minIndex);
 });
 
-test('yes-or-no plan: one empty trial in five, target first, empties never together', () => {
+test('yes-or-no plan: the target on half the trials, shuffled, never more than three alike running', () => {
   const ex = byId('gabor-yesno');
-  for (let seed = 1; seed <= 200; seed++) {
+  let firstEmpty = 0;
+  let thirteen = 0;
+  for (let seed = 1; seed <= 400; seed++) {
     const plan = s.planTrials(CONFIG, ex, mulberry32(seed));
     assert.equal(plan.length, 25);
-    assert.equal(plan.filter((t) => !t.present).length, 5);
-    assert.equal(plan[0].present, true);
-    for (let i = 1; i < plan.length; i++) assert.ok(plan[i].present || plan[i - 1].present, `seed ${seed}`);
+    const withTarget = plan.filter((t) => t.present).length;
+    assert.ok(withTarget === 12 || withTarget === 13, `with target ${withTarget}`);
+    if (withTarget === 13) thirteen += 1;
+    if (!plan[0].present) firstEmpty += 1;
+    let run = 1;
+    for (let i = 1; i < plan.length; i++) {
+      run = plan[i].present === plan[i - 1].present ? run + 1 : 1;
+      assert.ok(run <= CONFIG.training.yesNoMaxRun, `seed ${seed}`);
+    }
   }
-  const short = s.planTrials(CONFIG, { ...ex, trials: 5 }, mulberry32(1));
-  assert.equal(short.filter((t) => !t.present).length, 1);
+  // The odd trial and the first trial go either way.
+  assert.ok(thirteen > 120 && thirteen < 280, `thirteen ${thirteen}`);
+  assert.ok(firstEmpty > 120 && firstEmpty < 280, `first empty ${firstEmpty}`);
+  const even = s.planTrials(CONFIG, { ...ex, trials: 6 }, mulberry32(1));
+  assert.equal(even.filter((t) => t.present).length, 3);
 });
 
 test('first-or-second plan: balanced, no long runs', () => {
@@ -165,52 +204,125 @@ test('timeline of a first-or-second trial: target in one flash only, answer afte
   assert.deepEqual([other[2].target, other[4].target], [true, false]);
 });
 
-test('timeline with a backward mask: target, gap, mask, in the published frame counts', () => {
-  const ex = byId('gabor-masked');
+test('timeline with late neighbours: the delay is counted from the start of the target', () => {
+  const ex = byId('gabor-then-flankers');
   const p = s.trialPhases(CONFIG, ex, PLAN, 60, { interval: 1 });
   assert.deepEqual(p.map((x) => x.show),
     ['fixation', 'blank', 'stimulus', 'blank', 'mask', 'blank', 'stimulus', 'blank', 'mask']);
-  assert.deepEqual(p.slice(2, 5).map((x) => x.frames), [7, 9, 7]);
-  const fast = s.trialPhases(CONFIG, ex, { ...PLAN, targetMs: 34, gapMs: 68 }, 60, { interval: 1 });
-  assert.deepEqual(fast.slice(2, 5).map((x) => x.frames), [2, 4, 2]);
-  // Both flashes get a mask; marks stay up through gap and mask.
+  // 116 ms target = 7 frames; mask 150 ms after its start = frame 9; so 2 blank frames.
+  assert.deepEqual(p.slice(2, 5).map((x) => x.frames), [7, 2, 7]);
+  const fast = s.trialPhases(CONFIG, ex, { ...PLAN, targetMs: 34, maskDelayMs: 68 }, 60, { interval: 1 });
+  assert.deepEqual(fast.slice(2, 5).map((x) => x.frames), [2, 2, 2]);
+  // Both flashes get the mask; the target is in one only; marks stay up throughout.
   assert.equal(p.filter((x) => x.show === 'mask').length, 2);
+  assert.deepEqual(p.filter((x) => x.show === 'stimulus').map((x) => x.target), [true, false]);
   assert.ok(p.slice(2, 5).every((x) => x.marks));
-  near(s.phasesMs(p, 60), (24 + 9 + 23 + 36 + 23) * 1000 / 60, 1e-6);
+  near(s.phasesMs(p, 60), (24 + 9 + 16 + 36 + 16) * 1000 / 60, 1e-6);
+  // Start of target to start of mask is the delay asked for, in every published pairing.
+  for (const targetMs of CONFIG.timing.targetMs) {
+    for (const maskDelayMs of CONFIG.timing.maskDelayMs) {
+      const q = s.trialPhases(CONFIG, ex, { ...PLAN, targetMs, maskDelayMs }, 60, { interval: 1 });
+      const t0 = q.findIndex((x) => x.name === 'first-target');
+      const m0 = q.findIndex((x) => x.name === 'first-mask');
+      const between = q.slice(t0, m0).reduce((sum, x) => sum + x.frames, 0);
+      assert.equal(between, Math.max(Math.round(targetMs * 0.06), Math.round(maskDelayMs * 0.06)));
+    }
+  }
 });
 
-test('answers move the staircase; a right "No" to an empty trial does not', () => {
+test('a delay no longer than the target leaves no blank: the mask follows at once', () => {
+  const p = s.trialPhases(CONFIG, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 83 }, 60, { interval: 2 });
+  assert.deepEqual(p.map((x) => x.show), ['fixation', 'blank', 'stimulus', 'mask', 'blank', 'stimulus', 'mask']);
+  assert.ok(p.every((x) => x.frames >= 1));
+});
+
+test('timeline of the crowd exercise: the crowd comes after the target, also when there is no target', () => {
+  const ex = byId('gabor-then-crowd');
+  for (const present of [true, false]) {
+    const p = s.trialPhases(CONFIG, ex, PLAN, 60, { present });
+    assert.deepEqual(p.map((x) => x.show), ['fixation', 'blank', 'stimulus', 'blank', 'mask']);
+    assert.equal(p[2].target, present);
+    assert.ok(p[2].accepts && p[2].rtOrigin);
+  }
+});
+
+test('neighbours twice: flankers with the target flash, and again as the mask', () => {
+  const ex = byId('gabor-flanked-then-flankers');
+  assert.equal(ex.arrangement, 'flanked');
+  assert.equal(ex.after, 'flankers');
+  const p = s.trialPhases(CONFIG, ex, PLAN, 60, { interval: 2 });
+  assert.deepEqual(p.filter((x) => x.show === 'stimulus').map((x) => x.target), [false, true]);
+  assert.equal(p.filter((x) => x.show === 'mask').length, 2);
+});
+
+test('every answer moves the staircase, a right "No" included', () => {
   const ex = byId('gabor-yesno');
   const sc = createStaircase({ ...s.blockStaircaseOptions(CONFIG, ex, IPAD), quickDescent: false });
   const start = sc.index;
+  // Three right answers in a row make it harder, whichever kind they are.
   assert.equal(s.applyAnswer(CONFIG, sc, ex, { present: false }, 'no'), true);
-  assert.equal(sc.trials.length, 0);
-  assert.equal(s.applyAnswer(CONFIG, sc, ex, { present: true }, 'yes'), true);
+  assert.equal(sc.trials.length, 1);
   assert.equal(s.applyAnswer(CONFIG, sc, ex, { present: true }, 'yes'), true);
   assert.equal(sc.index, start);
-  // A false alarm is a mistake: the run of right answers is lost and the level eases.
+  assert.equal(s.applyAnswer(CONFIG, sc, ex, { present: false }, 'no'), true);
+  assert.ok(sc.index < start, 'harder after three right');
+  const harder = sc.index;
+  // A wrong "Yes" to nothing is a mistake, and so is a missed target.
   assert.equal(s.applyAnswer(CONFIG, sc, ex, { present: false }, 'yes'), false);
-  assert.ok(sc.index > start);
+  assert.ok(sc.index > harder);
+  const eased = sc.index;
+  assert.equal(s.applyAnswer(CONFIG, sc, ex, { present: true }, 'no'), false);
+  assert.ok(sc.index > eased);
   // No answer at all counts as wrong.
   assert.equal(s.applyAnswer(CONFIG, sc, ex, { present: true }, null), false);
+  assert.equal(sc.trials.length, 6);
 });
 
-test('always answering Yes does not reach the floor', () => {
+test('always answering Yes, or always No, is right half the time and never reaches the floor', () => {
   const ex = byId('gabor-yesno');
   const rand = mulberry32(11);
-  let atFloor = 0;
-  for (let n = 0; n < 200; n++) {
+  for (const always of ['yes', 'no']) {
+    let atFloor = 0;
+    for (let n = 0; n < 200; n++) {
+      const sc = createStaircase(s.blockStaircaseOptions(CONFIG, ex, IPAD));
+      const log = [];
+      for (const trial of s.planTrials(CONFIG, ex, rand)) {
+        log.push({ ...trial, correct: s.applyAnswer(CONFIG, sc, ex, trial, always) });
+      }
+      const r = s.blockResult(CONFIG, ex, sc, log);
+      assert.equal(r.targetTrials + r.emptyTrials, 25);
+      assert.ok(r.emptyTrials === 12 || r.emptyTrials === 13);
+      assert.equal(r.falseAlarms, always === 'yes' ? r.emptyTrials : 0);
+      assert.equal(r.hits, always === 'yes' ? r.targetTrials : 0);
+      assert.ok(r.correct === 12 || r.correct === 13);
+      if (r.atFloor) atFloor += 1;
+    }
+    assert.equal(atFloor, 0);
+  }
+});
+
+test('yes-or-no block: a simulated viewer lands near the true limit', () => {
+  const ex = byId('gabor-then-crowd');
+  const trueLog = Math.log10(0.04);
+  // Sees the target with this chance; says Yes to nothing one time in ten.
+  const seen = (x) => phi((x - trueLog) / 0.15);
+  const rand = mulberry32(404);
+  let sum = 0;
+  let n = 0;
+  for (let run = 0; run < 300; run++) {
     const sc = createStaircase(s.blockStaircaseOptions(CONFIG, ex, IPAD));
     const log = [];
     for (const trial of s.planTrials(CONFIG, ex, rand)) {
-      log.push({ ...trial, correct: s.applyAnswer(CONFIG, sc, ex, trial, 'yes') });
+      const yes = trial.present ? rand() < Math.max(0.1, seen(currentValue(sc))) : rand() < 0.1;
+      log.push({ ...trial, correct: s.applyAnswer(CONFIG, sc, ex, trial, yes ? 'yes' : 'no') });
     }
     const r = s.blockResult(CONFIG, ex, sc, log);
-    assert.equal(r.falseAlarms, 5);
-    assert.equal(r.hits, 20);
-    if (r.atFloor) atFloor += 1;
+    if (r.value !== null) { sum += r.value; n += 1; }
   }
-  assert.equal(atFloor, 0);
+  assert.ok(n > 280);
+  // 79% right overall, with one Yes in ten to nothing, means the target is seen about
+  // two times in three: a little above the half-seen point, by about 0.1 log units.
+  near(sum / n, trueLog + 0.1, 0.1);
 });
 
 test('block result: simulated viewer lands near the true limit', () => {
@@ -259,7 +371,7 @@ test('block result: at the floor and at the ceiling are flagged', () => {
 });
 
 test('carry-over finds the latest finished session with the same settings', () => {
-  const sig = s.paramSignature(byId('gabor-flanked'), PLAN);
+  const sig = s.paramSignature(CONFIG, byId('gabor-flanked'), PLAN);
   const block = (value, lastValue = value) => ({ signature: sig, result: { value, lastValue } });
   const sessions = [
     { startedAt: '2027-01-02T10:00:00Z', complete: true, blocks: [block(-1.2)] },
@@ -280,7 +392,7 @@ test('session totals', () => {
 });
 
 test('only the flashes are marked as timing-critical', () => {
-  const p = s.trialPhases(CONFIG, byId('gabor-masked'), PLAN, 60, { interval: 1 });
+  const p = s.trialPhases(CONFIG, byId('gabor-then-flankers'), PLAN, 60, { interval: 1 });
   assert.deepEqual(p.map((x) => x.critical), [false, false, true, true, true, false, true, true, true]);
   const letter = s.trialPhases(CONFIG, byId('e-size'), PLAN, 60, { direction: 'up' });
   assert.deepEqual(letter.map((x) => x.critical), [false, false, true]);
@@ -303,4 +415,59 @@ test('a block with a few reversals is not called rough; one with none is', () =>
   const log2 = [];
   for (let i = 0; i < 3; i++) log2.push({ correct: s.applyAnswer(CONFIG, none, ex, { interval: 1 }, 'first') });
   assert.equal(s.blockResult(CONFIG, ex, none, log2).lowConfidence, true);
+});
+
+test('practice is offered for an exercise that is new, and not again', () => {
+  const sessions = [
+    { complete: true, blocks: [{ id: 'gabor-yesno' }, { id: 'gabor-masked' }] },
+    { complete: false, blocks: [{ id: 'e-size' }] },
+  ];
+  assert.equal(s.needsPractice('gabor-yesno', sessions, []), false);
+  // The renamed exercises are new tasks, whatever was done under the old names.
+  assert.equal(s.needsPractice('gabor-then-flankers', sessions, []), true);
+  assert.equal(s.needsPractice('gabor-then-flankers', sessions, ['gabor-then-flankers']), false);
+  // An unfinished session does not count.
+  assert.equal(s.needsPractice('e-size', sessions, []), true);
+  assert.equal(s.needsPractice('e-size', [], undefined), true);
+});
+
+test('practice trials: two slow then two at real speed, both answers covered', () => {
+  const p = CONFIG.training.practice;
+  for (let seed = 1; seed <= 50; seed++) {
+    const yn = s.practiceTrials(CONFIG, byId('gabor-then-crowd'), mulberry32(seed));
+    assert.equal(yn.length, p.slowTrials + p.fastTrials);
+    assert.deepEqual(yn.map((t) => t.slow), [true, true, false, false]);
+    assert.deepEqual(yn.slice(0, 2).map((t) => t.present), [true, false]);
+    assert.deepEqual(yn.slice(2).map((t) => t.present).sort(), [false, true]);
+    const iv = s.practiceTrials(CONFIG, byId('gabor-then-flankers'), mulberry32(seed));
+    assert.deepEqual(iv.slice(0, 2).map((t) => t.interval), [1, 2]);
+    assert.deepEqual(iv.slice(2).map((t) => t.interval).sort(), [1, 2]);
+    const letter = s.practiceTrials(CONFIG, byId('e-size'), mulberry32(seed));
+    assert.deepEqual(letter.map((t) => Object.keys(t)), [['slow'], ['slow'], ['slow'], ['slow']]);
+  }
+});
+
+test('practice is easy: strong, and slow for the first trials only', () => {
+  const ex = byId('gabor-then-flankers');
+  const slow = s.practicePlan(CONFIG, PLAN, true);
+  assert.equal(slow.targetMs, 500);
+  assert.equal(slow.sfCpd, PLAN.sfCpd);
+  assert.deepEqual(s.practicePlan(CONFIG, PLAN, false), PLAN);
+  const p = s.trialPhases(CONFIG, ex, slow, 60, { interval: 1 });
+  // Half a second of target, a quarter of blank, half a second of neighbours.
+  assert.deepEqual(p.slice(2, 5).map((x) => [x.show, x.frames]), [['stimulus', 30], ['blank', 15], ['mask', 30]]);
+  near(10 ** s.practiceValue(CONFIG, ex, true), 0.5);
+  near(10 ** s.practiceValue(CONFIG, ex, false), 0.3);
+  assert.ok(s.practiceValue(CONFIG, ex, false) >= Math.log10(CONFIG.training.contrast.startContrast) - 1e-9);
+  assert.equal(s.practiceValue(CONFIG, byId('e-size'), true), 0.8);
+  assert.equal(s.practiceValue(CONFIG, byId('e-contrast'), false), 0);
+  const letter = s.trialPhases(CONFIG, byId('e-size'), slow, 60, { direction: 'up' });
+  assert.equal(letter[2].frames, 60);
+});
+
+test('practice is passed with three of four right', () => {
+  assert.equal(s.practicePassed(CONFIG, 4), true);
+  assert.equal(s.practicePassed(CONFIG, 3), true);
+  assert.equal(s.practicePassed(CONFIG, 2), false);
+  assert.equal(CONFIG.training.practice.maxRounds, 2);
 });

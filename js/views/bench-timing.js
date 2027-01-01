@@ -6,8 +6,8 @@ import { display } from '../display.js';
 import { renderElements } from '../ui/render.js';
 import { createFlashStage, fixationPicture } from '../ui/flash.js';
 import { buildStimulus, buildMask } from '../logic/layout.js';
-import { msToFrames, framesToMs, buildSchedule, analyseRun, countLongFrames } from '../logic/timing.js';
-import { specFrom, ARRANGEMENTS } from './bench-gabor.js';
+import { msToFrames, maskGapFrames, framesToMs, buildSchedule, analyseRun, countLongFrames } from '../logic/timing.js';
+import { specFrom, ARRANGEMENTS, FOLLOWERS } from './bench-gabor.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -40,9 +40,10 @@ export function timingPanel(state) {
       selectField('Target duration', CONFIG.timing.targetMs.map((v) => ({ value: v, label: frameLabel(v) })),
         t.targetMs, (v) => { t.targetMs = v; }),
       checkField('Follow with a mask', t.useMask, (v) => { t.useMask = v; buildControls(); }),
+      t.useMask ? selectField('What follows', FOLLOWERS, t.after, (v) => { t.after = v; }) : null,
       t.useMask
-        ? selectField('Gap before mask', CONFIG.timing.gapMs.map((v) => ({ value: v, label: frameLabel(v) })),
-          t.gapMs, (v) => { t.gapMs = v; })
+        ? selectField('Mask starts (from target start)', CONFIG.timing.maskDelayMs.map((v) => ({ value: v, label: frameLabel(v) })),
+          t.maskDelayMs, (v) => { t.maskDelayMs = v; })
         : null,
       selectField('Flashes', [1, 5, 20].map((v) => ({ value: v, label: String(v) })), t.repeats, (v) => { t.repeats = v; }),
     );
@@ -52,10 +53,10 @@ export function timingPanel(state) {
     const hz = display.hz;
     const periodMs = display.periodMs;
     const ppd = display.ppd;
-    const spec = specFrom(g);
+    const spec = { ...specFrom(g), after: t.useMask ? t.after : null };
 
     // Everything is drawn into ready-made pictures before the first frame.
-    const fixation = fixationPicture(CONFIG.bench.fixationArmDeg * ppd);
+    const fixation = fixationPicture(ppd);
     const target = renderElements(buildStimulus(CONFIG, spec), ppd, { dither: g.dither, seed: 21 });
     const mask = t.useMask ? renderElements(buildMask(CONFIG, spec), ppd, { dither: g.dither, seed: 22 }) : null;
 
@@ -65,7 +66,8 @@ export function timingPanel(state) {
       { name: 'Target', frames: targetFrames, picture: target, report: true },
     ];
     if (t.useMask) {
-      phases.push({ name: 'Gap', frames: msToFrames(t.gapMs, hz), picture: null, report: true });
+      const gap = maskGapFrames(t.targetMs, t.maskDelayMs, hz);
+      if (gap > 0) phases.push({ name: 'Gap', frames: gap, picture: null, report: true });
       phases.push({ name: 'Mask', frames: targetFrames, picture: mask, report: true });
     }
     phases.push({ name: 'Blank', frames: msToFrames(CONFIG.bench.endBlankMs, hz), picture: null, report: false });
@@ -137,7 +139,7 @@ export function timingPanel(state) {
     h('div', { class: 'row' }, measureBtn),
 
     h('h2', null, 'Flash timing'),
-    h('p', { class: 'note' }, 'Uses the frequency, orientation and contrast set on the Gabor tab. The screen goes blank, shows a small cross, then flashes.'),
+    h('p', { class: 'note' }, 'Uses the frequency, orientation and contrast set on the Gabor tab. The screen goes blank, shows a small ring, then flashes.'),
     controls,
     h('div', { class: 'row' }, button('Run flash', runFlashes, 'primary')),
     results,

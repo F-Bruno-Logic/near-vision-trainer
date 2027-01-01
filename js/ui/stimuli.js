@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { coverageToCanvas, renderElements } from './render.js';
 import { letterField } from '../logic/optotype.js';
 import { logMarToStrokePx } from '../logic/units.js';
-import { buildStimulus, buildMask } from '../logic/layout.js';
+import { buildStimulus, buildMask, ghosts } from '../logic/layout.js';
 import { fieldSizeFor } from '../logic/gabor.js';
 
 const seed = () => Math.floor(Math.random() * 2 ** 31);
@@ -16,24 +16,37 @@ export function letterPicture(logMar, direction, contrast, ppd, crowd = null) {
   return coverageToCanvas(field, w, h, contrast, { dither: CONFIG.display.dither, seed: seed() });
 }
 
-// A Gabor stimulus: the target (when present) with its flankers or crowd.
-// Returns null when there is nothing to draw (no target and no surround).
-//   spec: { arrangement, sfCpd, oriDeg, targetContrast, flankerDistanceWavelengths, crowdCount, targetPresent }
+const draw = (elements, ppd) => renderElements(elements, ppd, { dither: CONFIG.display.dither, seed: seed() });
+
+// The flash that holds the target: the target (when present) with its flankers.
+// Returns null when there is nothing to draw (no target and no flankers).
+//   spec: { arrangement, after, sfCpd, oriDeg, targetContrast, flankerDistanceWavelengths, crowdCount, targetPresent }
 export function gaborPicture(spec, ppd) {
   const elements = buildStimulus(CONFIG, spec);
   if (!elements.length) return null;
-  return renderElements(elements, ppd, { dither: CONFIG.display.dither, seed: seed() });
+  return draw(elements, ppd);
 }
 
-// The backward mask for a Gabor stimulus.
+// What arrives after the target. The crowd is laid out afresh on every call.
 export function maskPicture(spec, ppd) {
-  return renderElements(buildMask(CONFIG, spec), ppd, { dither: CONFIG.display.dither, seed: seed() });
+  return draw(buildMask(CONFIG, spec), ppd);
 }
 
-// Half the side, in device pixels, of the square that holds a Gabor stimulus and its mask.
-export function gaborHalfExtentPx(spec, ppd, withMask) {
+// Half the side, in device pixels, of the square that holds the target flash and
+// whatever follows it.
+export function gaborHalfExtentPx(spec, ppd) {
   const full = buildStimulus(CONFIG, { ...spec, targetContrast: 1, targetPresent: true });
   const a = fieldSizeFor(full, ppd);
-  const b = withMask ? fieldSizeFor(buildMask(CONFIG, spec), ppd) : { w: 0, h: 0 };
+  // rand = 1 gives the largest sideways shift of the crowd.
+  const b = spec.after ? fieldSizeFor(buildMask(CONFIG, spec, () => 1), ppd) : { w: 0, h: 0 };
   return Math.max(a.w, a.h, b.w, b.h) / 2;
+}
+
+// Two pictures of the same size for an instruction card: the target flash with a
+// strong target, and what follows it (null when nothing does).
+export function examplePictures(spec, ppd, targetContrast) {
+  const first = buildStimulus(CONFIG, { ...spec, targetContrast, targetPresent: true });
+  if (!spec.after) return { first: draw(first, ppd), then: null };
+  const then = buildMask(CONFIG, spec, () => 0.5);
+  return { first: draw([...first, ...ghosts(then)], ppd), then: draw([...then, ...ghosts(first)], ppd) };
 }

@@ -4,6 +4,13 @@ export function msToFrames(ms, hz) {
   return Math.max(1, Math.round((ms * hz) / 1000));
 }
 
+// Blank frames between the end of the target and the start of what follows it, when
+// the delay is counted from the start of the target. Zero when the delay is not longer
+// than the target: the mask then follows at once.
+export function maskGapFrames(targetMs, delayMs, hz) {
+  return Math.max(0, msToFrames(delayMs, hz) - msToFrames(targetMs, hz));
+}
+
 export function framesToMs(frames, hz) {
   return (frames * 1000) / hz;
 }

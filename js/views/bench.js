@@ -31,7 +31,8 @@ const state = {
   timing: {
     targetMs: CONFIG.timing.targetMs[1],
     useMask: true,
-    gapMs: CONFIG.timing.gapMs[0],
+    after: 'flankers',
+    maskDelayMs: CONFIG.timing.maskDelayMs[3],
     repeats: 1,
     results: null,
   },

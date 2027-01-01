@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as g from '../js/logic/gabor.js';
 import * as l from '../js/logic/layout.js';
 import { CONFIG } from '../js/config.js';
+import { mulberry32 } from '../js/logic/dither.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 const el = (over = {}) => ({
@@ -54,8 +55,21 @@ test('rendered field: symmetric, zero outside the cut-off, peak near the contras
   assert.ok(peak > 0.59 && peak <= 0.6, `peak ${peak}`);
 });
 
-test('the patch edge is negligible at the 4 sigma cut-off', () => {
-  assert.ok(0.6 * Math.exp(-(CONFIG.gabor.cutoffSigmas ** 2) / 2) < 0.001);
+test('patch shape as in the original: exp(-r^2 / wavelength^2), ending 2 wavelengths out', () => {
+  const sfCpd = 2;
+  const lambda = 1 / sfCpd;
+  const e = l.gaborElement(CONFIG, { sfCpd, oriDeg: 0, contrast: 1 });
+  near(e.sigmaDeg, lambda / Math.SQRT2, 1e-9);
+  near(e.cutoffSigmas * e.sigmaDeg, 2 * lambda, 1e-9);
+  // Along the bars the carrier is 1, so the value is the envelope alone.
+  for (const r of [0.25, 0.5, 1, 1.5]) {
+    near(g.gaborValue(0, r * lambda, e), Math.exp(-(r * r)), 1e-9);
+  }
+  // At the edge the envelope is down to 1.8%: about 1% contrast for a 60% patch.
+  near(Math.exp(-(CONFIG.gabor.cutoffSigmas ** 2) / 2), Math.exp(-4), 1e-9);
+  assert.ok(0.6 * Math.exp(-4) < 0.012);
+  // About 30% narrower than the earlier one-wavelength sigma.
+  near(CONFIG.gabor.sigmaWavelengths, 0.7071, 1e-4);
 });
 
 test('pixels per cycle', () => {
@@ -87,7 +101,7 @@ test('flanked stimulus: target plus two flankers at the right distance and contr
   });
   assert.equal(els.length, 3);
   assert.equal(els[0].contrast, 0.1);
-  near(els[0].sigmaDeg, 0.25);
+  near(els[0].sigmaDeg, 0.25 * CONFIG.gabor.sigmaWavelengths);
   assert.equal(els[1].contrast, 0.6);
   near(Math.hypot(els[1].xDeg, els[1].yDeg), 0.75);
   near(Math.hypot(els[2].xDeg, els[2].yDeg), 0.75);
@@ -113,13 +127,72 @@ test('crowding: 4 to 11 flankers, distinct positions, none on the target', () =>
   assert.throws(() => l.crowdingOffsets(13, 0, 1));
 });
 
-test('mask: a Gabor at the target position, with flankers only in the flanked condition', () => {
-  const alone = l.buildMask(CONFIG, { arrangement: 'alone', sfCpd: 4, oriDeg: 0 });
-  assert.equal(alone.length, 1);
-  assert.equal(alone[0].contrast, CONFIG.mask.contrast);
-  assert.equal(alone[0].xDeg, 0);
-  const flanked = l.buildMask(CONFIG, { arrangement: 'flanked', sfCpd: 4, oriDeg: 0, flankerDistanceWavelengths: 3 });
-  assert.equal(flanked.length, 3);
+const clearOfTarget = (els, sfCpd) => {
+  // No patch reaches the middle: each centre is further away than the patch's own
+  // cut-off radius would need to cover it with anything but its faint skirt.
+  for (const e of els) assert.ok(Math.hypot(e.xDeg, e.yDeg) >= 2 / sfCpd - 1e-9, 'a patch sits on the target');
+};
+
+test('what follows the target, late neighbours: two patches beside the middle, none on it', () => {
+  for (const arrangement of ['alone', 'flanked']) {
+    for (const oriDeg of CONFIG.gabor.orientationsDeg) {
+      const spec = { arrangement, after: 'flankers', sfCpd: 4, oriDeg, flankerDistanceWavelengths: 3 };
+      const mask = l.buildMask(CONFIG, spec);
+      assert.equal(mask.length, 2);
+      for (const e of mask) {
+        assert.equal(e.contrast, CONFIG.mask.contrast);
+        assert.equal(e.oriDeg, oriDeg);
+        assert.equal(e.sfCpd, 4);
+        near(Math.hypot(e.xDeg, e.yDeg), 0.75);
+      }
+      near(mask[0].xDeg + mask[1].xDeg, 0); near(mask[0].yDeg + mask[1].yDeg, 0);
+      clearOfTarget(mask, 4);
+      // The late pair sits exactly where the flankers of the target flash sit.
+      const flankers = l.buildStimulus(CONFIG, { ...spec, arrangement: 'flanked', targetPresent: false });
+      assert.deepEqual(mask.map((e) => [e.xDeg, e.yDeg]), flankers.map((e) => [e.xDeg, e.yDeg]));
+    }
+  }
+});
+
+test('what follows the target, crowd: a 3 by 3 grid with an empty middle, shifted sideways', () => {
+  const spec = { arrangement: 'alone', after: 'crowd', sfCpd: 2, oriDeg: 0, crowdCount: 8 };
+  const spacing = CONFIG.crowding.spacingWavelengths / 2;
+  const jitter = CONFIG.crowding.jitterWavelengths / 2;
+  const still = l.buildMask(CONFIG, spec, () => 0.5);
+  assert.equal(still.length, 8);
+  const places = new Set(still.map((e) => `${Math.round(e.xDeg / spacing)},${Math.round(e.yDeg / spacing)}`));
+  assert.equal(places.size, 8);
+  assert.ok(!places.has('0,0'), 'the middle is empty');
+  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (a || b) assert.ok(places.has(`${a},${b}`));
+  clearOfTarget(still, 2);
+
+  const rand = mulberry32(5);
+  const seen = new Set();
+  for (let n = 0; n < 50; n++) {
+    const moved = l.buildMask(CONFIG, spec, rand);
+    moved.forEach((e, i) => {
+      assert.equal(e.yDeg, still[i].yDeg, 'the shift is sideways only');
+      assert.ok(Math.abs(e.xDeg - still[i].xDeg) <= jitter + 1e-9);
+      assert.equal(e.contrast, CONFIG.crowding.contrast);
+      seen.add(e.xDeg.toFixed(4));
+    });
+    clearOfTarget(moved, 2);
+  }
+  assert.ok(seen.size > 100, 'each patch moves by its own amount, afresh each time');
+});
+
+test('the target flash never holds a crowd, and an exercise with nothing after it has no mask', () => {
+  assert.throws(() => l.buildStimulus(CONFIG, { arrangement: 'crowded', sfCpd: 2, oriDeg: 0, targetContrast: 0.1, crowdCount: 8 }));
+  assert.throws(() => l.buildMask(CONFIG, { arrangement: 'alone', after: null, sfCpd: 2, oriDeg: 0 }));
+});
+
+test('ghosts keep the places and take away the contrast', () => {
+  const mask = l.buildMask(CONFIG, { arrangement: 'alone', after: 'flankers', sfCpd: 2, oriDeg: 0, flankerDistanceWavelengths: 4 });
+  const empty = l.ghosts(mask);
+  assert.ok(empty.every((e) => e.contrast === 0));
+  assert.deepEqual(g.fieldSizeFor(empty, 72.56), g.fieldSizeFor(mask, 72.56));
+  const { field } = g.renderField(empty, 72.56);
+  assert.ok(field.every((v) => v === 0));
 });
 
 test('field size grows to hold the flankers', () => {

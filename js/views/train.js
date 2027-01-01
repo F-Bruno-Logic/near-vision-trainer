@@ -7,7 +7,7 @@ import { display } from '../display.js';
 import * as store from '../store.js';
 import { unlockAudio, sounds } from '../ui/audio.js';
 import { createTrialStage, TrialAborted } from '../ui/trial.js';
-import { letterPicture, gaborPicture, maskPicture, gaborHalfExtentPx } from '../ui/stimuli.js';
+import { letterPicture, gaborPicture, maskPicture, gaborHalfExtentPx, examplePictures } from '../ui/stimuli.js';
 import { loadPrefs, savePrefs, calibrationNeeded, refreshWarning, checklist, answerSideField, answerLayoutFrom, soundTest } from '../ui/prep.js';
 import { minLogMarForDisplay } from '../logic/units.js';
 import { pickDirection } from '../logic/evaluation.js';
@@ -15,13 +15,16 @@ import { createStaircase, currentValue } from '../logic/staircase.js';
 import {
   sessionExercises, totalTrials, defaultPlan, planChoices, cleanPlan, paramSignature,
   blockStaircaseOptions, planTrials, answerFor, trialPhases, applyAnswer, blockResult,
-  findCarryOver, sessionTotals,
+  findCarryOver, sessionTotals, needsPractice, practiceTrials, practicePlan, practiceValue, practicePassed,
 } from '../logic/session.js';
 import { EXERCISE_TEXT, exerciseTitle, describePlan, orientationLabel } from './train-text.js';
 import { sessionSummary, formatDate } from './results.js';
 
 const DIRECTIONS = CONFIG.optotype.directions;
 const MAX_REDONE = 5;
+// Marks a paused session saved by this version. One saved by an earlier version used
+// differently shaped patches and is thrown away.
+const PAUSED_FORMAT = 2;
 const BUTTONS = { direction: 'arrows', yesno: 'yesno', interval: 'intervals' };
 const randomDirection = () => DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
 
@@ -41,33 +44,37 @@ function blockBuilder(exercise, plan, ppd, hz) {
       return letterPicture(value, direction, letters.contrast, ppd, crowd);
     };
     return {
-      trialSpec(trial, value) {
+      trialSpec(trial, value, timings = plan) {
         const pic = picture(value, trial.direction);
-        const phases = trialPhases(CONFIG, exercise, plan, hz, trial).map((ph) => ({
+        const phases = trialPhases(CONFIG, exercise, timings, hz, trial).map((ph) => ({
           ...ph, picture: ph.show === 'fixation' ? 'fixation' : ph.show === 'letter' ? pic : null,
         }));
         return { phases, answer: answerFor(exercise, trial), buttons: 'arrows' };
       },
-      example() {
-        if (exercise.adapts === 'contrast') return letterPicture(Math.max(letters.fadingLogMar, minLogMar), 'right', 0.5, ppd);
+      examples(text) {
+        if (exercise.adapts === 'contrast') {
+          return [{ canvas: letterPicture(Math.max(letters.fadingLogMar, minLogMar), 'right', 0.5, ppd), caption: text.example }];
+        }
         const crowd = exercise.crowded
           ? { gapLetters: CONFIG.optotype.crowd.gapLetters, directions: ['up', 'down', 'left', 'up'] }
           : null;
-        return letterPicture(Math.max(0.7, minLogMar), 'right', 1, ppd, crowd);
+        return [{ canvas: letterPicture(Math.max(0.7, minLogMar), 'right', 1, ppd, crowd), caption: text.example }];
       },
     };
   }
 
   const base = {
     arrangement: exercise.arrangement,
+    after: exercise.after,
     sfCpd: plan.sfCpd,
     oriDeg: plan.oriDeg,
     flankerDistanceWavelengths: plan.flankerDistanceWavelengths,
     crowdCount: plan.crowdCount,
   };
   // The pictures that do not depend on the target's contrast are made once per block.
+  // The crowd is the exception: its patches are shifted afresh for every trial.
   const surround = gaborPicture({ ...base, targetContrast: 0, targetPresent: false }, ppd);
-  const mask = exercise.mask ? maskPicture(base, ppd) : null;
+  const fixedMask = exercise.after === 'flankers' ? maskPicture(base, ppd) : null;
   const withTarget = new Map();
   const targetPicture = (value) => {
     const key = value.toFixed(4);
@@ -76,11 +83,12 @@ function blockBuilder(exercise, plan, ppd, hz) {
     }
     return withTarget.get(key);
   };
-  const boxHalfPx = gaborHalfExtentPx(base, ppd, exercise.mask) + CONFIG.training.marks.marginDeg * ppd;
+  const boxHalfPx = gaborHalfExtentPx(base, ppd) + CONFIG.training.marks.marginDeg * ppd;
 
   return {
-    trialSpec(trial, value) {
-      const phases = trialPhases(CONFIG, exercise, plan, hz, trial).map((ph) => ({
+    trialSpec(trial, value, timings = plan) {
+      const mask = exercise.after === 'crowd' ? maskPicture(base, ppd) : fixedMask;
+      const phases = trialPhases(CONFIG, exercise, timings, hz, trial).map((ph) => ({
         ...ph,
         picture: ph.show === 'fixation' ? 'fixation'
           : ph.show === 'stimulus' ? (ph.target ? targetPicture(value) : surround)
@@ -88,8 +96,12 @@ function blockBuilder(exercise, plan, ppd, hz) {
       }));
       return { phases, answer: answerFor(exercise, trial), buttons: BUTTONS[exercise.response], boxHalfPx };
     },
-    example() {
-      return gaborPicture({ ...base, targetContrast: 0.5, targetPresent: true }, ppd);
+    // The target flash with a strong target, and beside it what follows, if anything.
+    examples(text) {
+      const pics = examplePictures(base, ppd, 0.5);
+      const list = [{ canvas: pics.first, caption: text.example }];
+      if (pics.then) list.push({ canvas: pics.then, caption: text.exampleThen });
+      return list;
     },
   };
 }
@@ -104,6 +116,7 @@ export function trainView() {
   let stage = null;
   let answerLayoutUsed = null;
   let tryOut = false;
+  let practiseAll = false;
   let side = 'around';
   let plan = defaultPlan(CONFIG);
 
@@ -170,7 +183,9 @@ export function trainView() {
       h('div', { class: 'controls' },
         answerSideField(side, (v) => { side = v; }),
         checkField('Short try-out (not saved)', tryOut, (v) => { tryOut = v; }),
+        checkField('Practice before every exercise', practiseAll, (v) => { practiseAll = v; }),
       ),
+      h('p', { class: 'note' }, 'An exercise you have not done before always starts with four easy practice trials that do not count.'),
       soundTest(),
 
       h('details', { class: 'test-settings' },
@@ -180,7 +195,7 @@ export function trainView() {
           pick('Stripe width', 'sfCpd', (v) => `${v} cycles per degree`),
           pick('Stripe direction', 'oriDeg', (v) => orientationLabel(v)),
           pick('Patch flash', 'targetMs', (v) => `${v} ms`),
-          pick('Cover delay', 'gapMs', (v) => `${v} ms`),
+          pick('Delay of what follows the patch', 'maskDelayMs', (v) => `${v} ms after the patch starts`),
           pick('Neighbour distance', 'flankerDistanceWavelengths', (v) => `${v} stripe-widths`),
           pick('Crowd size', 'crowdCount', (v) => `${v} patches`),
           pick('Letter flash', 'letterMs', (v) => `${v} ms`),
@@ -206,7 +221,8 @@ export function trainView() {
     const paused = await store.getSessionInProgress();
     if (!paused || !Array.isArray(paused.blocks) || !paused.blocks.length) return null;
     const ids = sessionExercises(CONFIG).map((e) => e.id);
-    const ok = paused.blocks.length < ids.length && paused.blocks.every((b, i) => b.id === ids[i]);
+    const ok = paused.format === PAUSED_FORMAT
+      && paused.blocks.length < ids.length && paused.blocks.every((b, i) => b.id === ids[i]);
     if (!ok) {
       await store.clearSessionInProgress();
       return null;
@@ -214,15 +230,58 @@ export function trainView() {
     return paused;
   }
 
-  async function runBlock(exercise, k, total, sessionPlan, previous, ppd, hz) {
+  // A few easy trials that do not count. Returns how many were answered right.
+  async function runPractice(exercise, builder, sessionPlan, label) {
+    const list = practiceTrials(CONFIG, exercise);
+    const history = [];
+    let right = 0;
+    for (let i = 0; i < list.length; i++) {
+      const { slow, ...trial } = list[i];
+      if (exercise.response === 'direction') trial.direction = pickDirection(DIRECTIONS, history);
+      stage.setProgress(`${label} · practice ${i + 1} of ${list.length}`);
+      const value = practiceValue(CONFIG, exercise, slow);
+      const spec = builder.trialSpec(trial, value, practicePlan(CONFIG, sessionPlan, slow));
+      spec.debug = { exercise: exercise.id, practice: true, slow, value, trial };
+      const r = await stage.runTrial(spec);
+      if (trial.direction) history.push(trial.direction);
+      if (r.correct) right += 1;
+    }
+    return { right, of: list.length };
+  }
+
+  async function runBlock(exercise, k, total, sessionPlan, previous, ppd, hz, practise) {
     const text = EXERCISE_TEXT[exercise.id];
     const builder = blockBuilder(exercise, sessionPlan, ppd, hz);
-    const example = builder.example();
-    await stage.showCard({
-      title: `Exercise ${k + 1} of ${total}: ${text.title}`,
-      lines: text.lines,
-      pictures: example ? [{ canvas: example, caption: text.example }] : [],
-    });
+    const label = `Exercise ${k + 1} of ${total}`;
+    const title = `${label}: ${text.title}`;
+    stage.setProgress(label);
+    if (practise) {
+      const rounds = CONFIG.training.practice.maxRounds;
+      let score = null;
+      for (let round = 1; round <= rounds; round++) {
+        await stage.showCard({
+          title,
+          lines: score
+            ? [`Practice: ${score.right} of ${score.of} right. Here is the task once more.`, ...text.lines]
+            : [...text.lines, 'First a short practice that does not count: two slow, easy trials, then two at full speed.'],
+          pictures: builder.examples(text),
+          button: round === 1 ? 'Practice' : 'Practice again',
+        });
+        score = await runPractice(exercise, builder, sessionPlan, label);
+        if (practicePassed(CONFIG, score.right)) break;
+      }
+      await rememberPractised(exercise.id);
+      stage.setProgress(label);
+      await stage.showCard({
+        title,
+        lines: [
+          `Practice: ${score.right} of ${score.of} right.`,
+          'Now the exercise itself. From here on every answer counts, and it gets harder as you get them right.',
+        ],
+      });
+    } else {
+      await stage.showCard({ title, lines: text.lines, pictures: builder.examples(text) });
+    }
 
     const staircase = createStaircase(blockStaircaseOptions(CONFIG, exercise, ppd, { previous }));
     const trials = planTrials(CONFIG, exercise);
@@ -255,12 +314,20 @@ export function trainView() {
     }
     return {
       id: exercise.id,
-      signature: paramSignature(exercise, sessionPlan),
+      signature: paramSignature(CONFIG, exercise, sessionPlan),
       response: exercise.response,
       durationMs: Math.round(performance.now() - began),
       result: blockResult(CONFIG, exercise, staircase, log),
       log,
     };
+  }
+
+  // Exercises whose practice has been done, kept with the other preferences.
+  let practised = [];
+  async function rememberPractised(id) {
+    if (practised.includes(id)) return;
+    practised = [...practised, id];
+    await savePrefs({ practised });
   }
 
   async function start(paused) {
@@ -271,7 +338,9 @@ export function trainView() {
     const isTryOut = paused ? false : tryOut;
     const sessionPlan = paused ? cleanPlan(CONFIG, paused.plan) : { ...plan };
     const exercises = sessionExercises(CONFIG, { tryOut: isTryOut });
-    const earlier = isTryOut ? [] : await store.listSessions();
+    const saved = await store.listSessions();
+    const earlier = isTryOut ? [] : saved;
+    practised = (await loadPrefs()).practised || [];
     const startedAt = paused ? paused.startedAt : new Date().toISOString();
     const blocks = paused ? [...paused.blocks] : [];
     if (!paused && !isTryOut) await store.clearSessionInProgress();
@@ -281,11 +350,12 @@ export function trainView() {
     try {
       for (let k = blocks.length; k < exercises.length; k++) {
         const exercise = exercises[k];
-        const previous = isTryOut ? null : findCarryOver(earlier, paramSignature(exercise, sessionPlan));
-        const block = await runBlock(exercise, k, exercises.length, sessionPlan, previous, ppd, hz);
+        const previous = isTryOut ? null : findCarryOver(earlier, paramSignature(CONFIG, exercise, sessionPlan));
+        const practise = practiseAll || needsPractice(exercise.id, saved, practised);
+        const block = await runBlock(exercise, k, exercises.length, sessionPlan, previous, ppd, hz, practise);
         blocks.push(block);
         if (!isTryOut && k + 1 < exercises.length) {
-          await store.setSessionInProgress({ startedAt, plan: sessionPlan, blocks, savedAt: new Date().toISOString() });
+          await store.setSessionInProgress({ format: PAUSED_FORMAT, startedAt, plan: sessionPlan, blocks, savedAt: new Date().toISOString() });
         }
       }
       sounds.finished();
