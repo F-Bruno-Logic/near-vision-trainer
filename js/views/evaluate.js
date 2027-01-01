@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js';
 import { VERSION } from '../version.js';
 import { display } from '../display.js';
 import * as store from '../store.js';
-import { unlockAudio, sounds } from '../ui/audio.js';
+import { unlockAudio, audioState, sounds } from '../ui/audio.js';
 import { createTrialStage, TrialAborted } from '../ui/trial.js';
 import { coverageToCanvas } from '../ui/render.js';
 import { letterField } from '../logic/optotype.js';
@@ -47,6 +47,21 @@ export function evaluateView() {
       return;
     }
 
+    const soundNote = h('p', { class: 'note' }, 'Tap Test sound to check that you can hear the tones.');
+    const testSound = () => {
+      const available = unlockAudio();
+      sounds.correct();
+      setTimeout(() => sounds.wrong(), 450);
+      setTimeout(() => {
+        const state = audioState();
+        soundNote.textContent = !available || state === 'none'
+          ? 'This browser cannot play the tones. The tick and cross still show.'
+          : state === 'running'
+            ? 'You should have heard a high tone, then a low tone. If not, turn the volume up. The tick and cross show either way.'
+            : `The browser has not started sound yet (${state}). Tap Test sound again.`;
+      }, 800);
+    };
+
     fill(box,
       message ? h('p', { class: 'warn' }, message) : null,
       display.refresh && !display.refreshOk ? h('p', { class: 'warn' },
@@ -63,7 +78,7 @@ export function evaluateView() {
         h('li', null, 'Dim the room, and avoid reflections on the screen.'),
         h('li', null, 'True Tone, Night Shift, Low Power Mode and auto-brightness off.'),
         h('li', null, 'Brightness at the level you always use for this app.'),
-        h('li', null, 'Sound on, if you want to hear whether each answer was right.'),
+        h('li', null, 'Volume up, if you want to hear whether each answer was right.'),
       ),
 
       h('h2', null, 'Options'),
@@ -78,6 +93,8 @@ export function evaluateView() {
         }),
         checkField('Short demo (not saved)', demo, (v) => { demo = v; }),
       ),
+      h('div', { class: 'row' }, button('Test sound', testSound)),
+      soundNote,
 
       h('div', { class: 'row' },
         button('Start evaluation', (e) => {

@@ -2,6 +2,63 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Stage 2 tested on the iPad; sound fix published (version 0.2.1)
+
+### Current stage and state
+
+Frank tested Stage 2 (version 0.2.0) on the iPad on 2027-01-01. Everything worked except that he heard no tones (see his results below). Version 0.2.1 is published with a fix for that, which is not yet confirmed on the iPad. Stage 3 has not started and waits for Frank's go-ahead.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 83 pass, 0 fail (`node --test`).
+
+### What was built
+
+- **Sound on the iPad** (`js/ui/audio.js`): the app now asks the browser for the "playback" kind of sound (`navigator.audioSession.type`), where the browser offers that choice. Without it an iPad treats a web page's sounds like ringtones, and Silent Mode (the bell in Control Centre) mutes them even with the volume up. This is the most likely cause of the silence, but it is a diagnosis from a distance: the desktop test browser does not offer this setting, so only the iPad can confirm it.
+- The sound engine is also restarted if the iPad paused it while the app was in the background.
+- **Test sound button** on the evaluation's checklist screen: plays the high tone, then the low tone, and says whether the browser has started sound.
+- The tones are louder, and the low tone is higher in pitch, so a small tablet speaker carries them.
+
+A side effect of the "playback" setting: music playing from another app stops when the tones start.
+
+### Assumptions added or changed (with the config key)
+
+| Config key | Value | Note |
+| --- | --- | --- |
+| `feedback.volume` | 0.5 (was 0.2) | Louder. |
+| `feedback.wrongHz`, `feedback.wrongMs` | 330 Hz for 250 ms (was 196 Hz for 220 ms) | Small tablet speakers are weak below about 300 Hz. |
+| `feedback.correctMs` | 120 ms (was 90 ms) | |
+
+### Open questions for Frank
+
+1. After updating to 0.2.1: does the Test sound button play two tones, and are the tones heard during the tests?
+2. What were the three results of the first evaluation (Home > Results)? They are saved on the iPad as the baseline.
+3. Still open: anything remembered about the original evaluation; the Letter E tab; the refresh rate on the home screen; the Surface Book model.
+
+### Questions for the research chat
+
+Unchanged from the Stage 2 entry below.
+
+### Known issues
+
+- The sound fix is unconfirmed until Frank tries it on the iPad.
+- The first evaluation (the baseline) was done without tones. The tick and cross were shown, so the results stand.
+- Other known issues are unchanged from the Stage 2 entry below.
+
+### Frank's test results
+
+iPad (A16, 11-inch), installed to the Home Screen, version 0.2.0, 2027-01-01:
+
+| Check | Result |
+| --- | --- |
+| Version number changed to 0.2.0 | Yes |
+| Tones heard | No, with the volume on |
+| Arrow buttons: size and position | Fine as they are |
+| Taps missed or slow | No |
+| Screen dimmed or locked during a test | No |
+| Time taken | About 5 to 6 minutes |
+| Instructions | Clear |
+| The three results | Not reported yet (saved on the iPad) |
+
 ## 2027-01-01: Stage 2 built and published (version 0.2.0), waiting for Frank's iPad test
 
 ### Current stage and state

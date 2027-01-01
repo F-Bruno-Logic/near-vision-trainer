@@ -4,7 +4,7 @@
 // VERSION must match js/version.js, and PRECACHE must list every file the app needs.
 // A unit test (tests/sw.test.js) checks both.
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const CACHE = `nvt-${VERSION}`;
 
 const PRECACHE = [

@@ -163,11 +163,13 @@ export const CONFIG = {
 
   // Feedback tones. Plain sine tones, not copies of anything.
   feedback: {
+    // ASSUMPTION (feedback.*): a short high tone for right, a longer low tone for wrong.
+    // The low tone is 330 Hz, not lower, because small tablet speakers are weak below that.
     correctHz: 880,
-    correctMs: 90,
-    wrongHz: 196,
-    wrongMs: 220,
-    volume: 0.2,
+    correctMs: 120,
+    wrongHz: 330,
+    wrongMs: 250,
+    volume: 0.5,
   },
 
   // The vision evaluation. PUBLISHED in outline only: tumbling-E tests giving the
