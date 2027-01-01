@@ -2,11 +2,11 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
-## 2027-01-01: Stage 3 tested on the iPad; answer buttons moved around the picture (version 0.3.1); the original's Android app file examined
+## 2027-01-01: Stage 3 tested on the iPad; answer buttons moved around the picture (version 0.3.2); the original's Android app file examined
 
 ### Current stage and state
 
-Stage 3 (training session) was tested by Frank on the iPad and works. Version 0.3.1 moves the answer buttons around the stimulus, as Frank asked. Frank supplied an old Android copy of the original app; it was examined without running it, and it settles many points that were assumptions. Nothing from those findings has been built yet: they are listed below as proposals and wait for Frank's decision. Stage 4 has not started.
+Stage 3 (training session) was tested by Frank on the iPad and works. Versions 0.3.1 and 0.3.2 move the answer buttons around the stimulus, as Frank asked. Frank supplied an old Android copy of the original app; it was examined without running it, and it settles many points that were assumptions. Nothing from those findings has been built yet: they are listed below as proposals and wait for Frank's decision. Stage 4 has not started.
 
 - Published site: https://f-bruno-logic.github.io/near-vision-trainer/
 - Unit tests: 109 pass, 0 fail (`node --test`).
@@ -39,10 +39,11 @@ Reading of these results:
 - "Patch between neighbours" reached 1.1%, close to the 1% floor. The floor may be hit in later sessions.
 - "Neighbours then cover" stayed near its 30% start with 17 of 25 right. That fits the unclear instructions, not a visual limit: a patch of 30% contrast is easy to see. See the finding below that the original's "cover" was something else.
 
-### What was built (version 0.3.1)
+### What was built (versions 0.3.1 and 0.3.2)
 
 - **Answer buttons around the picture.** The stimulus stays in the middle. Arrows: up above, down below, left and right at the sides, each 3 degrees (about 21 mm on the iPad) from the middle to the button's near edge. Yes/No and First/Second: one button left, one right, 6 degrees (about 42 mm) from the middle, which clears the largest picture (the crowd of patches with its corner marks).
-- The checklist screen offers "Around the picture" (the default), and the three bottom places as before. The choice is saved as `answerLayout`; the old `answerSide` setting is no longer read, so everyone starts on the new default.
+- **A second arrangement, "Screen edges and corners" (0.3.2):** up at the top centre, down at the bottom centre, left and right in the bottom corners, and Yes/No or First/Second in the bottom corners. These are the places the original used on a phone held sideways.
+- The checklist screen offers "Around the picture" (the default), "Screen edges and corners", and the three bottom places as before. The choice is saved as `answerLayout`; the old `answerSide` setting is no longer read, so everyone starts on the new default.
 - On a screen too small for it (a phone), the buttons fall back to the bottom centre.
 - Every saved evaluation and session now records the button layout used (`answerLayout`). Results shows a note when a reaction time is compared with a baseline made with a different layout, because reaction time includes the hand movement. **Frank's baseline (1:08 PM, version 0.2.0) was made with the buttons at the bottom centre.**
 - New files: `js/logic/buttons.js` (placement arithmetic), `tests/buttons.test.js`.
@@ -108,6 +109,61 @@ Frank supplied an old Android package of the original app (version 1.0.0.27). It
 - No time limit on an answer. Feedback was a green or red flash of the background plus a sound. Screen brightness was forced to 80% during trials. The stimulus field was a grey disc on a dark surround, in landscape.
 - The answer arrows were four buttons around the ring: up at the top centre, down at the bottom centre, left at the bottom left, right at the bottom right. Yes and First were at the bottom left, No and Second at the bottom right.
 - The server returned the figures shown on the progress screens: an overall score, "comfortable reading" and "smallest font size" in points, contrast sensitivity (index up to 100), reaction time, each as first value, current value and improvement. How the server computed them is not in the package.
+
+**The program around the exercises**
+
+- **Start-up questions:** what the user wants to improve (four choices, any number), whether they wear glasses (none, distance only, reading only, two pairs, bifocals or multifocals), year of birth, and whether they have a medical condition that affects vision. In the app itself the answers changed only one thing: the reminder about glasses shown before each session (reading glasses off, distance glasses on, no multifocals). Age chose the starting point of the first evaluation. Everything else was used by the server.
+- **Five levels** in order: speed, sequential, crowding, contrast, consolidation. Each had a number of sessions set by the server. The home screen showed a score against a target score.
+- **A session** had up to 8 rounds (blocks). Before each round: the task in one line with a picture. After each: the round's score and 1 to 3 stars. At the end: score, bonus for training on schedule, total.
+- **One session a day**, enforced by dates on each session; a softer "wait" notice when the next session was not yet recommended. Help text: at least 3 sessions a week, ideally every other day; same conditions every time; avoid breaks inside a session.
+- **Evaluations during the program:** the server decided when a session started with a letter-size, reaction-time or contrast test. Not on a fixed count of sessions.
+- **Progress screens:** an overview of five measures (processing speed from the training sessions, comfortable reading size, smallest font size, contrast sensitivity, reaction time), each with first and latest value and percent change; a reading bar from 0 to 120 in five colour bands; a history list of sessions by month with minutes and stars. Processing speed and the reading change were shown only after 3 sessions.
+- **Maintenance** after the program: 2 sessions a week, 1 a week, 2 a month or 1 a month, chosen by the server, with a "next session by" date.
+- **Pace setting:** five steps that changed only the pause before each trial. Only one step of change was allowed between sessions.
+- **Pause:** a pause button, and an automatic pause after 30 seconds without an answer.
+- Tutorials: two interactive ones (the E test, and the patch yes/no task) and short videos for the others, shown the first time a task appeared.
+- Not in the package (server side): how long each pace step was, the target score formula, sessions per level, how often evaluations came, the contrast and size tables, the reading-size formula.
+
+### Proposals from these findings (nothing built yet; each needs Frank's yes)
+
+1. **Replace the "cover" with the original's backward mask:** the neighbours appear after the target instead of a bright patch on top of it. Affects "Patch then cover" and "Neighbours then cover" (which would be renamed), and settles an assumption.
+2. **Show the crowd after the target**, as a 3 by 3 grid with an empty middle, not together with it.
+3. **Narrow the patch to match:** `gabor.sigmaWavelengths` 1 to 0.71, cut-off at 2 wavelengths. This changes every Gabor exercise slightly, so levels before and after are not like for like.
+4. **Yes/No: target on half the trials** instead of 4 in 5.
+5. **A ring instead of a cross** before each flash, so nothing sits where the target will be; no ring between the two flashes of a First/Second trial.
+6. **Add the missing exercise types:** four neighbours in a cross, and "which flash was stronger".
+7. **A short practice the first time an exercise appears** (a few easy trials that do not count), in place of the original's tutorials.
+8. **End a block by reversals** with a maximum number of trials, in place of a fixed number of trials.
+9. **Evaluation:** offer the crowded-grid letter test and a left/right reaction test beside the present ones. Changing the present tests would break the comparison with Frank's baseline, so these would be added, not swapped.
+10. For Stage 4 and 5 (already planned): the five levels, session rounds with one-line task and stars, the one-a-day rule, the start-up questions, the pace setting, the five progress measures and the history list.
+
+Letter exercises in training (Shrinking E, Fading E, Crowded E) are in the brief but were not in this version of the original. They stay unless Frank says otherwise.
+
+### Open questions for Frank
+
+1. Which of the proposals above to build, and in what order.
+2. Which wording for the two unclear cards (options given in chat).
+3. Which button arrangement he prefers after trying both on the iPad.
+4. Whether to redo the baseline evaluation with the chosen button arrangement, so reaction time stays comparable.
+5. Still open from before: the Letter E tab in the test bench; the refresh rate on the home screen; the Surface Book model.
+
+### Questions for the research chat
+
+1. The server values are the main gap: for each exercise type, the flash length, the delay between target and mask, the mask length, the neighbour distance in wavelengths, the wavelengths and sizes used, and how they changed over the program.
+2. The contrast levels: how many, how spaced (linear or log), and the range.
+3. Block end: how many reversals were counted and how many ignored; the maximum trials per block.
+4. How many sessions each of the five levels had, and which exercise types belonged to which level.
+5. How "processing speed", "comfortable reading size" and "smallest font size" were computed.
+6. How often evaluations were repeated.
+7. Whether the published studies used the same late-neighbour mask and the same 50% target rate.
+
+### Known issues
+
+- Versions 0.3.1 and 0.3.2 have not been run on the iPad.
+- With the buttons around the picture, the hand is near the middle of the screen after an answer and can hide the next flash if it is not moved away in time.
+- Reaction time depends on where the buttons are. The baseline was made with the buttons at the bottom centre.
+- The "cover" in two exercises is known to differ from the original (see the proposals).
+- Other known issues are unchanged from the entry below.
 
 ## 2027-01-01: Stage 3 built and published (version 0.3.0), waiting for Frank's iPad test
 

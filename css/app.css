@@ -405,6 +405,32 @@ canvas.stim {
 .dpad-side-around .dpad-left { top: 50%; right: calc(50% + var(--arrow-edge)); transform: translateY(-50%); }
 .dpad-side-around .dpad-right { top: 50%; left: calc(50% + var(--arrow-edge)); transform: translateY(-50%); }
 
+/* At the screen edges: up at the top centre, down at the bottom centre, left and right
+   in the bottom corners. */
+.dpad-side-edges, .choice-side-edges {
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+.dpad-side-edges .dpad-btn {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  pointer-events: auto;
+}
+.dpad-side-edges .dpad-up { left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); }
+.dpad-side-edges .dpad-down { left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
+.dpad-side-edges .dpad-left { left: calc(22px + env(safe-area-inset-left)); bottom: calc(22px + env(safe-area-inset-bottom)); }
+.dpad-side-edges .dpad-right { right: calc(22px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
+.choice-side-edges .choice-btn {
+  position: absolute;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  width: 150px;
+  pointer-events: auto;
+}
+.choice-side-edges .choice-btn:first-child { left: calc(22px + env(safe-area-inset-left)); }
+.choice-side-edges .choice-btn:last-child { right: calc(22px + env(safe-area-inset-right)); }
+
 /* Two-button answers: Yes / No, First / Second */
 .choice {
   position: absolute;

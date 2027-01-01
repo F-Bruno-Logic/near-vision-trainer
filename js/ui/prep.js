@@ -54,6 +54,9 @@ export function checklist() {
 export const DEFAULT_ANSWER_LAYOUT = 'around';
 export const ANSWER_LAYOUTS = [
   { value: 'around', label: 'Around the picture' },
+  // Up at the top centre, down at the bottom centre, left and right (and the two word
+  // buttons) in the bottom corners: where the original app put them.
+  { value: 'edges', label: 'Screen edges and corners' },
   { value: 'left', label: 'Bottom left' },
   { value: 'centre', label: 'Bottom centre' },
   { value: 'right', label: 'Bottom right' },

@@ -37,8 +37,9 @@ const KEYS = {
 };
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
-// side: where the answer buttons sit: 'around' the stimulus, or at the bottom
-// 'left', 'centre' or 'right'.
+// side: where the answer buttons sit: 'around' the stimulus, at the screen 'edges'
+// (up top centre, down bottom centre, left and right in the bottom corners), or
+// together at the bottom 'left', 'centre' or 'right'.
 export function createTrialStage({ side = 'around', periodMs, ppd }) {
   const hz = 1000 / periodMs;
   const canvas = document.createElement('canvas');
