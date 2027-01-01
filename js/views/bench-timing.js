@@ -6,7 +6,7 @@ import { display } from '../display.js';
 import { renderElements } from '../ui/render.js';
 import { createFlashStage, fixationPicture } from '../ui/flash.js';
 import { buildStimulus, buildMask } from '../logic/layout.js';
-import { msToFrames, maskGapFrames, framesToMs, buildSchedule, analyseRun, countLongFrames } from '../logic/timing.js';
+import { msToFrames, maskGapFrames, maskDelayAllowed, framesToMs, buildSchedule, analyseRun, countLongFrames } from '../logic/timing.js';
 import { specFrom, ARRANGEMENTS, FOLLOWERS } from './bench-gabor.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -35,14 +35,18 @@ export function timingPanel(state) {
   }
 
   function buildControls() {
+    // Only delays that can follow the chosen target length are offered.
+    const from = CONFIG.timing.maskDelayFrom;
+    const delays = CONFIG.timing.maskDelayMs.filter((d) => maskDelayAllowed(t.targetMs, d, from));
+    if (!delays.includes(t.maskDelayMs)) t.maskDelayMs = delays[0];
     fill(controls,
       selectField('Layout', ARRANGEMENTS, g.arrangement, (v) => { g.arrangement = v; }),
       selectField('Target duration', CONFIG.timing.targetMs.map((v) => ({ value: v, label: frameLabel(v) })),
-        t.targetMs, (v) => { t.targetMs = v; }),
+        t.targetMs, (v) => { t.targetMs = v; buildControls(); }),
       checkField('Follow with a mask', t.useMask, (v) => { t.useMask = v; buildControls(); }),
       t.useMask ? selectField('What follows', FOLLOWERS, t.after, (v) => { t.after = v; }) : null,
       t.useMask
-        ? selectField('Mask starts (from target start)', CONFIG.timing.maskDelayMs.map((v) => ({ value: v, label: frameLabel(v) })),
+        ? selectField(from === 'target-start' ? 'Mask starts (from target start)' : 'Blank before mask', delays.map((v) => ({ value: v, label: frameLabel(v) })),
           t.maskDelayMs, (v) => { t.maskDelayMs = v; })
         : null,
       selectField('Flashes', [1, 5, 20].map((v) => ({ value: v, label: String(v) })), t.repeats, (v) => { t.repeats = v; }),
@@ -66,7 +70,7 @@ export function timingPanel(state) {
       { name: 'Target', frames: targetFrames, picture: target, report: true },
     ];
     if (t.useMask) {
-      const gap = maskGapFrames(t.targetMs, t.maskDelayMs, hz);
+      const gap = maskGapFrames(t.targetMs, t.maskDelayMs, hz, CONFIG.timing.maskDelayFrom);
       if (gap > 0) phases.push({ name: 'Gap', frames: gap, picture: null, report: true });
       phases.push({ name: 'Mask', frames: targetFrames, picture: mask, report: true });
     }

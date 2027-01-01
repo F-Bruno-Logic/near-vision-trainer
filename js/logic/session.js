@@ -7,7 +7,7 @@
 // "plan".
 
 import { minLogMarForDisplay } from './units.js';
-import { msToFrames, maskGapFrames } from './timing.js';
+import { msToFrames, maskGapFrames, maskDelayAllowed } from './timing.js';
 import { createStaircase, currentValue, recordResponse, staircaseResult } from './staircase.js';
 
 const idx = (value, unit) => Math.round(value / unit);
@@ -40,14 +40,36 @@ export function planChoices(cfg) {
   };
 }
 
-// Keep only valid values, falling back to the defaults.
+// The delays that can be shown with a target flash of this length.
+export function allowedMaskDelays(cfg, targetMs) {
+  return cfg.timing.maskDelayMs.filter((d) => maskDelayAllowed(targetMs, d, cfg.timing.maskDelayFrom));
+}
+
+// Keep only valid values, falling back to the defaults. A delay that cannot be shown
+// with the chosen target flash is replaced by the shortest one that can.
 export function cleanPlan(cfg, plan) {
   const choices = planChoices(cfg);
   const out = defaultPlan(cfg);
   for (const key of Object.keys(out)) {
     if (plan && choices[key].includes(plan[key])) out[key] = plan[key];
   }
+  const allowed = allowedMaskDelays(cfg, out.targetMs);
+  if (!allowed.length) throw new RangeError(`no mask delay can follow a ${out.targetMs} ms target`);
+  if (!allowed.includes(out.maskDelayMs)) out.maskDelayMs = Math.min(...allowed);
   return out;
+}
+
+// The timing of what follows the target, in whole frames, as asked for. For the record.
+export function maskTiming(cfg, plan, hz) {
+  const from = cfg.timing.maskDelayFrom;
+  const maskMs = cfg.timing.maskMs === 'same-as-target' ? plan.targetMs : cfg.timing.maskMs;
+  return {
+    delayFrom: from,
+    delayMs: plan.maskDelayMs,
+    targetFrames: msToFrames(plan.targetMs, hz),
+    blankFrames: maskGapFrames(plan.targetMs, plan.maskDelayMs, hz, from),
+    maskFrames: msToFrames(maskMs, hz),
+  };
 }
 
 // The plan settings that matter to one exercise, as a string. Two blocks with the same
@@ -65,7 +87,10 @@ export function paramSignature(cfg, exercise, plan) {
   ];
   if (exercise.arrangement === 'flanked' || exercise.after === 'flankers') parts.push(`dist=${plan.flankerDistanceWavelengths}`);
   if (exercise.after === 'crowd') parts.push(`crowd=${plan.crowdCount}`);
-  if (exercise.after) parts.push(`delayMs=${plan.maskDelayMs}`);
+  if (exercise.after) {
+    parts.push(`delayMs=${plan.maskDelayMs}`);
+    if (cfg.timing.maskDelayFrom !== 'target-start') parts.push(`from=${cfg.timing.maskDelayFrom}`);
+  }
   return `${exercise.id}|${parts.join('|')}`;
 }
 
@@ -189,9 +214,10 @@ export function answerFor(exercise, trial) {
 //   rtOrigin answer time is counted from the start of this phase
 //   critical its length matters to the result (the letter, the target, the blank
 //            before what follows it, and what follows); the ring and the pauses are not
-// 'mask' is what arrives after the target. Its delay is counted from the start of the
-// target, so the blank between them is the delay minus the target's length, and is
-// left out when that is nothing.
+// 'mask' is what arrives after the target. Where its delay is counted from is set by
+// timing.maskDelayFrom. Counted from the start of the target, the blank between them
+// is the delay minus the target's length; it is left out when that is nothing, and a
+// delay shorter than the target is an error.
 // After the last phase the screen is blank until the answer.
 export function trialPhases(cfg, exercise, plan, hz, trial) {
   const t = cfg.training;
@@ -215,7 +241,7 @@ export function trialPhases(cfg, exercise, plan, hz, trial) {
       target, marks: true, label, click: true, accepts: last, rtOrigin: last, critical: true,
     })];
     if (exercise.after) {
-      const gap = maskGapFrames(plan.targetMs, plan.maskDelayMs, hz);
+      const gap = maskGapFrames(plan.targetMs, plan.maskDelayMs, hz, cfg.timing.maskDelayFrom);
       if (gap > 0) list.push(phaseOf(`${tag}gap`, 'blank', gap, { marks: true, label, critical: true }));
       list.push(phase(`${tag}mask`, 'mask', maskMs, { marks: true, label, critical: true }));
     }

@@ -108,10 +108,15 @@ export const CONFIG = {
     // PUBLISHED: target and mask durations, and the delay of the mask, in milliseconds.
     // They are converted to whole frames at the measured refresh rate.
     targetMs: [34, 68, 116],
-    // ORIGINAL: the delay runs from the start of the target to the start of the mask.
-    // The blank between them is the delay minus the target's length, and is left out
-    // when the delay is not longer than the target.
     maskDelayMs: [68, 83, 116, 150],
+    // Where the delay is counted from.
+    //   'target-start'  ORIGINAL: from the start of the target to the start of the mask.
+    //                   The blank between them is the delay minus the target's length.
+    //                   A delay shorter than the target cannot be shown and is refused.
+    //   'target-end'    the delay is the blank itself, after the target has ended.
+    // The papers call the delay "ISI" without saying which they mean, so they do not
+    // settle it. The original app's program counts from the start; that reading is used.
+    maskDelayFrom: 'target-start',
     // ASSUMPTION (timing.maskMs): the mask lasts as long as the target.
     maskMs: 'same-as-target',
   },

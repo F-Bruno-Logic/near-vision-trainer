@@ -15,7 +15,7 @@ import { createStaircase, currentValue } from '../logic/staircase.js';
 import {
   sessionExercises, totalTrials, defaultPlan, planChoices, cleanPlan, paramSignature,
   blockStaircaseOptions, planTrials, answerFor, trialPhases, applyAnswer, blockResult,
-  findCarryOver, sessionTotals, needsPractice, practiceTrials, practicePlan, practiceValue, practicePassed,
+  findCarryOver, sessionTotals, allowedMaskDelays, maskTiming, needsPractice, practiceTrials, practicePlan, practiceValue, practicePassed,
 } from '../logic/session.js';
 import { EXERCISE_TEXT, exerciseTitle, describePlan, orientationLabel } from './train-text.js';
 import { sessionSummary, formatDate } from './results.js';
@@ -106,6 +106,18 @@ function blockBuilder(exercise, plan, ppd, hz) {
   };
 }
 
+// The blank frames shown between each target flash and what followed it. A flash with
+// no blank phase (the mask follows at once) counts as 0.
+function blanksShown(phases) {
+  const out = [];
+  phases.forEach((p, i) => {
+    if (!/mask$/.test(p.name)) return;
+    const before = phases[i - 1];
+    out.push(before && /gap$/.test(before.name) ? before.actual : 0);
+  });
+  return out;
+}
+
 // What is stored for a level: contrast as a fraction, or logMAR.
 function levelForLog(exercise, value) {
   return exercise.adapts === 'size' ? { logMar: value } : { contrast: Number((10 ** value).toFixed(5)) };
@@ -144,13 +156,32 @@ export function trainView() {
         : `Using test settings: ${describePlan(plan)}.`;
     };
     describe();
+    const fromStart = CONFIG.timing.maskDelayFrom === 'target-start';
+    // A delay that cannot follow the chosen patch flash is greyed out, and a plan that
+    // holds one is moved to the shortest delay that can.
+    let delayField = null;
+    const delayNote = h('p', { class: 'note' });
+    const syncDelay = (moved) => {
+      const select = delayField.querySelector('select');
+      const allowed = allowedMaskDelays(CONFIG, plan.targetMs);
+      choices.maskDelayMs.forEach((v, i) => { select.options[i].disabled = !allowed.includes(v); });
+      select.selectedIndex = choices.maskDelayMs.indexOf(plan.maskDelayMs);
+      delayNote.textContent = !fromStart ? ''
+        : moved ? `The delay was changed to ${plan.maskDelayMs} ms: counted from the start of the patch, it cannot be shorter than the patch flash.`
+          : 'The delay is counted from the start of the patch, so it cannot be shorter than the patch flash. Shorter ones are greyed out.';
+    };
     const setPlan = (key) => (v) => {
-      plan = { ...plan, [key]: v };
+      const asked = { ...plan, [key]: v };
+      plan = cleanPlan(CONFIG, asked);
       savePrefs({ trainingPlan: plan });
+      syncDelay(plan.maskDelayMs !== asked.maskDelayMs);
       describe();
     };
     const pick = (label, key, format) => selectField(label,
       choices[key].map((v) => ({ value: v, label: format(v) })), plan[key], setPlan(key));
+    delayField = pick('Delay of what follows the patch', 'maskDelayMs',
+      (v) => (fromStart ? `${v} ms after the patch starts` : `${v} ms after the patch ends`));
+    syncDelay(false);
 
     const go = (resume) => (e) => {
       // The first start after opening the app may wait a moment for the refresh check.
@@ -195,11 +226,12 @@ export function trainView() {
           pick('Stripe width', 'sfCpd', (v) => `${v} cycles per degree`),
           pick('Stripe direction', 'oriDeg', (v) => orientationLabel(v)),
           pick('Patch flash', 'targetMs', (v) => `${v} ms`),
-          pick('Delay of what follows the patch', 'maskDelayMs', (v) => `${v} ms after the patch starts`),
+          delayField,
           pick('Neighbour distance', 'flankerDistanceWavelengths', (v) => `${v} stripe-widths`),
           pick('Crowd size', 'crowdCount', (v) => `${v} patches`),
           pick('Letter flash', 'letterMs', (v) => `${v} ms`),
         ),
+        delayNote,
         h('div', { class: 'row' },
           button('Back to standard settings', async () => {
             await savePrefs({ trainingPlan: null });
@@ -309,6 +341,8 @@ export function trainView() {
         rtMs: r.rtMs === null ? null : Math.round(r.rtMs),
         timingOk: r.timingOk,
         frames: r.phases.map((p) => p.actual),
+        // Blank frames actually shown before what follows the target, one per flash.
+        ...(exercise.after ? { blankFrames: blanksShown(r.phases) } : {}),
       });
       n += 1;
     }
@@ -318,6 +352,8 @@ export function trainView() {
       response: exercise.response,
       durationMs: Math.round(performance.now() - began),
       result: blockResult(CONFIG, exercise, staircase, log),
+      // What was asked of the timing of what follows the target.
+      ...(exercise.after ? { mask: maskTiming(CONFIG, sessionPlan, hz) } : {}),
       log,
     };
   }

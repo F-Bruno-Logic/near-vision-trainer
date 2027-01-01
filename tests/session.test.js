@@ -221,19 +221,60 @@ test('timeline with late neighbours: the delay is counted from the start of the 
   // Start of target to start of mask is the delay asked for, in every published pairing.
   for (const targetMs of CONFIG.timing.targetMs) {
     for (const maskDelayMs of CONFIG.timing.maskDelayMs) {
+      if (maskDelayMs < targetMs) {
+        assert.throws(() => s.trialPhases(CONFIG, ex, { ...PLAN, targetMs, maskDelayMs }, 60, { interval: 1 }), RangeError);
+        continue;
+      }
       const q = s.trialPhases(CONFIG, ex, { ...PLAN, targetMs, maskDelayMs }, 60, { interval: 1 });
       const t0 = q.findIndex((x) => x.name === 'first-target');
       const m0 = q.findIndex((x) => x.name === 'first-mask');
       const between = q.slice(t0, m0).reduce((sum, x) => sum + x.frames, 0);
-      assert.equal(between, Math.max(Math.round(targetMs * 0.06), Math.round(maskDelayMs * 0.06)));
+      assert.equal(between, Math.round(maskDelayMs * 0.06));
     }
   }
 });
 
-test('a delay no longer than the target leaves no blank: the mask follows at once', () => {
-  const p = s.trialPhases(CONFIG, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 83 }, 60, { interval: 2 });
+test('a delay equal to the target leaves no blank: the mask follows at once', () => {
+  const p = s.trialPhases(CONFIG, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 116 }, 60, { interval: 2 });
   assert.deepEqual(p.map((x) => x.show), ['fixation', 'blank', 'stimulus', 'mask', 'blank', 'stimulus', 'mask']);
   assert.ok(p.every((x) => x.frames >= 1));
+});
+
+test('a delay shorter than the target never reaches the screen', () => {
+  // The timeline refuses it outright; no phase is quietly made one frame long.
+  assert.throws(() => s.trialPhases(CONFIG, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 83 }, 60, { interval: 2 }), RangeError);
+  assert.throws(() => s.trialPhases(CONFIG, byId('gabor-then-crowd'), { ...PLAN, targetMs: 116, maskDelayMs: 68 }, 60, { present: true }), RangeError);
+  // The settings cannot hold one: a saved plan with such a delay is moved to the
+  // shortest delay that can be shown.
+  assert.deepEqual(s.allowedMaskDelays(CONFIG, 116), [116, 150]);
+  assert.deepEqual(s.allowedMaskDelays(CONFIG, 68), [68, 83, 116, 150]);
+  assert.deepEqual(s.allowedMaskDelays(CONFIG, 34), [68, 83, 116, 150]);
+  assert.equal(s.cleanPlan(CONFIG, { ...PLAN, targetMs: 116, maskDelayMs: 68 }).maskDelayMs, 116);
+  assert.equal(s.cleanPlan(CONFIG, { ...PLAN, targetMs: 116, maskDelayMs: 83 }).maskDelayMs, 116);
+  assert.equal(s.cleanPlan(CONFIG, { ...PLAN, targetMs: 68, maskDelayMs: 68 }).maskDelayMs, 68);
+  // Every plan the settings can produce gives a timeline.
+  for (const targetMs of CONFIG.timing.targetMs) {
+    for (const maskDelayMs of CONFIG.timing.maskDelayMs) {
+      const plan = s.cleanPlan(CONFIG, { ...PLAN, targetMs, maskDelayMs });
+      assert.ok(plan.maskDelayMs >= plan.targetMs);
+      for (const id of ['gabor-then-crowd', 'gabor-then-flankers', 'gabor-flanked-then-flankers']) {
+        assert.ok(s.trialPhases(CONFIG, byId(id), plan, 60, { interval: 1, present: true }).length > 0);
+      }
+    }
+  }
+  // Counted from the end of the target instead, every delay is allowed.
+  const fromEnd = { ...CONFIG, timing: { ...CONFIG.timing, maskDelayFrom: 'target-end' } };
+  assert.deepEqual(s.allowedMaskDelays(fromEnd, 116), CONFIG.timing.maskDelayMs);
+  const p = s.trialPhases(fromEnd, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 68 }, 60, { interval: 1 });
+  assert.deepEqual(p.slice(2, 5).map((x) => x.frames), [7, 4, 7]);
+  assert.notEqual(s.paramSignature(fromEnd, byId('gabor-then-flankers'), PLAN), s.paramSignature(CONFIG, byId('gabor-then-flankers'), PLAN));
+});
+
+test('the timing asked of what follows the target is put on record', () => {
+  assert.deepEqual(s.maskTiming(CONFIG, PLAN, 60),
+    { delayFrom: 'target-start', delayMs: 150, targetFrames: 7, blankFrames: 2, maskFrames: 7 });
+  assert.deepEqual(s.maskTiming(CONFIG, { ...PLAN, targetMs: 34, maskDelayMs: 68 }, 60),
+    { delayFrom: 'target-start', delayMs: 68, targetFrames: 2, blankFrames: 2, maskFrames: 2 });
 });
 
 test('timeline of the crowd exercise: the crowd comes after the target, also when there is no target', () => {

@@ -2,6 +2,94 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Research notes compared; mask-delay check built (version 0.3.4)
+
+### Current stage and state
+
+Stage 3 is tested on the iPad (version 0.3.3, entry below). Frank passed on a set of research notes from his other chat, with the rule that his own answers and test results in this project take priority over them. Only their item 1 (the mask-delay check) was built, as version 0.3.4. Items 2 to 5 are logged below as proposals and wait for his yes. Stage 4 has not started.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 126 pass, 0 fail (`node --test`).
+- The papers behind the notes were not read in this session. Their figures are recorded here as reported by the research chat.
+
+### The research notes against what is built
+
+| Item | Already covered | Differs from what is built | New |
+| --- | --- | --- | --- |
+| 1. Mask delay | Delay counted from the start of the target since 0.3.3 (`timing.maskDelayMs`). | The notes describe version 0.3.2 (a cover on the target, 150 ms after it ended). That was replaced in 0.3.3. Their worry was right in substance: 0.3.3 accepted a delay shorter than the target and showed the mask straight after the target instead, without saying so. It did not become 1 frame; the blank was left out. | Start or end as a labelled setting; refusing too-short delays; recording the blank frames. Built, see below. |
+| 2. Mask and neighbours | The mask is two patches in line with the target, the same as the neighbours and in the same places (0.3.3). Contrast 60% (`flankers.contrast`, `mask.contrast`). | Distances on offer are 2, 3 and 4 stripe-widths (the 2012 lab values); the notes give 0 to 4 for app training. | Distances of 0 and 1. The 40% contrast of 2012 is noted, not used. |
+| 3. Two-flash timing | Nothing. | Built: ring 400 ms, blank 150 ms, no random wait, 600 ms between the two flashes (all labelled assumptions). 2014 paper: 300 ms blank, a random wait averaging about 500 ms, 800 ms between flashes. | The published figures. The original's program also added a random extra to the blank, which agrees. |
+| 4. Session make-up | The adaptive rule (3 right in a row harder, 1 wrong easier) settles at 79%, as published. First-or-second answers exist. | Built: 9 exercises of which 2 are Yes/No and 3 are letter exercises. 2014 paper: 6 target-alone blocks and 5 blocks of paired conditions, all first-or-second. | Block counts and 24 sessions (plus or minus 3) for Stage 4. |
+| 5. Crowded-E test | Nothing built. It is proposal 9 of the 0.3.2 entry, and the original's program showed the same 5 by 5 grid. | The present evaluation shows one E until answered and uses a different rule. It stays; this test would be added beside it. | The numbers: gaps, flash lengths, rule, stopping rule, scoring. |
+| 6. Rules | All three are already rules of the brief and are kept. | None. | `*.apk` added to `.gitignore` as a guard. The patent note. |
+| 7. Notes | The not-found values are labelled assumptions in `js/config.js`. | The Yes/No target rate is labelled ORIGINAL, not ASSUMPTION: the papers do not give it, but the original's program does (half the trials). | The grey-step note. |
+
+### What was built (version 0.3.4): the mask-delay check
+
+- **New setting `timing.maskDelayFrom`** in `js/config.js`: `'target-start'` (in use) or `'target-end'`. Counted from the start, the blank before the mask is the delay minus the target's length. Counted from the end, the delay is the blank itself.
+- **A delay shorter than the target flash is refused.** `maskGapFrames` (`js/logic/timing.js`) raises an error for it, and so does the trial timeline. Nothing is quietly turned into another delay or into a single frame.
+- **The settings cannot produce one.** On the Training screen, under Test settings, delays shorter than the chosen patch flash are greyed out. If the patch flash is lengthened past the chosen delay, the delay moves to the shortest one that fits and a line says so. A saved plan with such a delay is corrected the same way. The bench's Timing tab offers only delays that fit.
+- **The blank frames are recorded.** Each exercise with a late mask stores what was asked (`mask`: delay, where it is counted from, target, blank and mask frames), and each trial stores the blank frames actually shown (`blankFrames`, one per flash). Results shows a line under "Flash timing": the blank asked for, and whether every flash showed it.
+- The level of an exercise is not carried over between the two ways of counting (`paramSignature`).
+
+Blank frames at 60 Hz, for every pairing on offer (target ms / delay ms):
+
+| Target | 68 | 83 | 116 | 150 |
+| --- | --- | --- | --- | --- |
+| 34 ms (2 frames) | 2 | 3 | 5 | 7 |
+| 68 ms (4 frames) | 0 | 1 | 3 | 5 |
+| 116 ms (7 frames) | refused | refused | 0 | 2 |
+
+Frank's two sessions used 116 ms and 150 ms: 2 blank frames (33 ms). They are not affected by this change.
+
+### Assumptions settled, changed or added (with the config key)
+
+- `timing.maskDelayFrom`: new, `'target-start'`, labelled ORIGINAL. The papers say "ISI" without defining it, so they do not prove either reading; the original's program counts from the start of the target.
+
+### Checks run
+
+- `node --test`: 126 pass, 0 fail. New tests: the table of blank frames above, pair by pair; a too-short delay is refused by the frame count, by the trial timeline and by the settings; every plan the settings can produce gives a timeline; counting from the end of the target; the stored record of the mask timing.
+- Training screen in the desktop preview: with a 116 ms patch flash the 68 and 83 ms delays are greyed out; choosing a 34 ms flash and a 68 ms delay, then going back to 116 ms, moves the delay to 116 ms and shows the line that says so.
+- Bench, Timing tab: with a 116 ms target only 116 and 150 ms are offered.
+- One full simulated session (hidden desktop browser at the iPad's screen size, simulated viewer): 172 of 210. The three exercises with a late mask each stored 7 target frames, 2 blank frames and 7 mask frames as asked, and all 125 flashes showed 2 blank frames. Results showed the new line. Stop and Continue, practice, the second session and the evaluation demo behaved as in 0.3.3. No page errors.
+- In that run 3 of 210 trials were flagged by "Flash timing", all in letter exercises (a letter flash of 16 frames in place of 15, a blank of 10 in place of 9). As before this is read as the hidden desktop browser dropping frames; the iPad ran 210 of 210 on 0.3.3 and is the real check.
+- Forbidden-wording scan of the app files: no hits.
+
+### A fault in the test set-up, found and fixed (not in the app)
+
+The hidden test browser (Microsoft Edge with a throwaway profile folder in the temp directory) signed in to Frank's Microsoft account by itself and turned on sync. Nine of ten earlier throwaway profiles had done so. In this session's first run it also brought in his Edge extensions, one of which opened its own page in front of the test and froze it.
+
+- The throwaway profiles were on this PC only. All were deleted. Nothing in the app or the repository was involved.
+- The test scripts now start the browser signed out, with sync and extensions off. Checked after the run: no account and no extensions in the profile.
+- Frank was told in chat.
+
+### Proposals from the research notes (nothing built; each needs Frank's yes)
+
+These continue the numbering of the 0.3.2 entry, where proposals 6, 8 and 9 are still open.
+
+11. **Neighbour distances below 2 stripe-widths** (notes item 2). Add 0 and 1 to `flankers.distancesWavelengths`. Question to settle first: at 0 the neighbours sit on the target itself, and at 1 they overlap it. That is a different thing from the original's program, where nothing was drawn on the target's place. Which exercises it would apply to, and in what order the distances are used across sessions, belongs to Stage 4.
+12. **Published timing around the flashes** (notes item 3). Blank before the flash 300 ms in place of 150 ms; a random wait after it averaging about 500 ms (the spread is not given and would be a labelled assumption); 800 ms between the two flashes in place of 600 ms. Cost: a session becomes roughly 2 to 3 minutes longer. It should be decided together with the pace setting of Stage 4, since the original's pace setting changed this same pause.
+13. **Session make-up from the 2014 paper** (notes item 4), for Stage 4: 6 target-alone blocks and 5 blocks of paired conditions, first-or-second answers, about 24 sessions. Points to decide: that study's participants were young adults, so it may not be the program this project recreates; the present session also has Yes/No exercises (which the original's program had) and letter exercises (which the brief asks for).
+14. **Crowded-E test, with numbers** (notes item 5; this fills in proposal 9). A 5 by 5 grid of Es, black on grey, four directions; gaps of 1 letter and of 0.4 letter; flashes of 34, 68 and 116 ms; harder after 2 right in a row, easier after each mistake; ends after 8 reversals; the result is the geometric mean of the last 6. Added beside the present evaluation, never in place of it. Not given in the notes, to be asked or assumed: which letter is the target, the starting size and the step, whether all six pairings of gap and flash are run each time, and how the result is reported.
+
+### Rules and notes from the research chat
+
+- Never commit the original app's package, or any code, text, artwork or sound from it. Findings are kept in our own words. Checked: no such file is in the repository; `*.apk` is now in `.gitignore`.
+- No moving or game-style training targets without asking Frank. The research chat reports a patent that appears active (US 10,390,696) covering training with moving images. Not checked here. Nothing built moves.
+- No vision-improvement claims in the app.
+- The brief's 0.8% grey step was in pixel values, not in light, as found in Stage 1.
+- Not found in the papers, and kept as labelled assumptions: contrast tables, sessions per level, the target-score formula, and how often evaluations were repeated. The Yes/No target rate is also not in the papers; it is taken from the original's program (half the trials) and labelled ORIGINAL.
+
+### Open questions for Frank
+
+1. Which of proposals 6, 8, 9 and 11 to 14 to build, and whether before or as part of Stage 4.
+2. Confirm the button arrangement (he liked "Around the picture").
+3. Redo the vision evaluation once with the ring and the chosen buttons.
+
+### Known issues
+
+- Unchanged from the entries below.
+
 ## 2027-01-01: Version 0.3.3 tested on the iPad
 
 ### Current stage and state

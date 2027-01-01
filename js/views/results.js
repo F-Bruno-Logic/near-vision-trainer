@@ -118,6 +118,24 @@ function duration(ms) {
   return `${Math.floor(total / 60)} min ${total % 60} s`;
 }
 
+// The blank between the patch and what follows it: frames asked for, and frames shown.
+function maskLine(record) {
+  const blocks = record.blocks.filter((b) => b.mask);
+  if (!blocks.length) return null;
+  const m = blocks[0].mask;
+  const hz = record.device && record.device.scheduledHz ? record.device.scheduledHz : 60;
+  const shown = blocks.flatMap((b) => b.log.flatMap((t) => t.blankFrames || []));
+  const off = shown.filter((f) => f !== m.blankFrames).length;
+  const ms = Math.round((m.blankFrames * 1000) / hz);
+  const asked = m.blankFrames === 0
+    ? 'none (it follows at once)'
+    : `${m.blankFrames} frame${m.blankFrames === 1 ? '' : 's'} (${ms} ms)`;
+  const from = m.delayFrom === 'target-start' ? 'counted from the start of the patch' : 'counted from the end of the patch';
+  return h('p', { class: 'note' },
+    `Blank between the patch and what follows it: ${asked}, from a delay of ${m.delayMs} ms ${from}. `
+    + (off ? `Shown differently in ${off} of ${shown.length} flashes.` : `Shown so in all ${shown.length} flashes.`));
+}
+
 // True for a session made with the wider patches of versions before 0.3.3.
 function earlierPatches(record) {
   const then = record.settings && record.settings.gabor ? record.settings.gabor.sigmaWavelengths : null;
@@ -143,6 +161,7 @@ export function sessionSummary(record) {
     h('p', { class: 'note' }, late
       ? `Flash timing: ${late} of ${allTrials.length} trials had a flash that differed from the requested length.`
       : `Flash timing: all ${allTrials.length} trials ran as requested.`),
+    maskLine(record),
     h('p', { class: 'note' }, `Settings: ${describePlan(record.plan)}.`),
     earlierPatches(record) ? h('p', { class: 'note' },
       'Made before version 0.3.3, when the striped patches were wider, the cover exercises were different and Yes/No had fewer empty trials. Its patch levels are not like for like with later sessions.') : null,

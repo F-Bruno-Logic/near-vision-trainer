@@ -4,11 +4,25 @@ export function msToFrames(ms, hz) {
   return Math.max(1, Math.round((ms * hz) / 1000));
 }
 
-// Blank frames between the end of the target and the start of what follows it, when
-// the delay is counted from the start of the target. Zero when the delay is not longer
-// than the target: the mask then follows at once.
-export function maskGapFrames(targetMs, delayMs, hz) {
-  return Math.max(0, msToFrames(delayMs, hz) - msToFrames(targetMs, hz));
+// Whether a delay can be shown with a target of this length.
+//   from 'target-start': the delay runs from the start of the target, so it cannot be
+//                        shorter than the target
+//   from 'target-end':   the delay is the blank after the target; any delay will do
+export function maskDelayAllowed(targetMs, delayMs, from) {
+  if (from === 'target-end') return delayMs >= 0;
+  if (from === 'target-start') return delayMs >= targetMs;
+  throw new RangeError(`unknown mask delay origin: ${from}`);
+}
+
+// Blank frames between the end of the target and the start of what follows it.
+// Zero means the mask follows at once. A delay that cannot be shown is an error: it is
+// never quietly turned into some other delay.
+export function maskGapFrames(targetMs, delayMs, hz, from = 'target-start') {
+  if (!maskDelayAllowed(targetMs, delayMs, from)) {
+    throw new RangeError(`a mask delay of ${delayMs} ms from the target's start is shorter than the ${targetMs} ms target`);
+  }
+  if (from === 'target-end') return Math.round((delayMs * hz) / 1000);
+  return msToFrames(delayMs, hz) - msToFrames(targetMs, hz);
 }
 
 export function framesToMs(frames, hz) {

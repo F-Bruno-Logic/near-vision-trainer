@@ -16,16 +16,50 @@ test('the blank before the mask is the delay from target start minus the target'
   // 34 ms target (2 frames), mask at 68 ms (4 frames): 2 blank frames.
   assert.equal(t.maskGapFrames(34, 68, 60), 2);
   assert.equal(t.maskGapFrames(34, 150, 60), 7);
-  // A delay no longer than the target leaves no blank: the mask follows at once.
+  // A delay equal to the target leaves no blank: the mask follows at once.
   assert.equal(t.maskGapFrames(116, 116, 60), 0);
-  assert.equal(t.maskGapFrames(116, 68, 60), 0);
-  // Every published pairing gives a whole, non-negative number of frames.
+  assert.equal(t.maskGapFrames(68, 68, 60), 0);
+});
+
+test('a delay shorter than the target is refused, never turned into another delay', () => {
+  assert.equal(t.maskDelayAllowed(116, 150, 'target-start'), true);
+  assert.equal(t.maskDelayAllowed(116, 116, 'target-start'), true);
+  assert.equal(t.maskDelayAllowed(116, 83, 'target-start'), false);
+  assert.throws(() => t.maskGapFrames(116, 68, 60), RangeError);
+  assert.throws(() => t.maskGapFrames(116, 83, 60), RangeError);
+  assert.throws(() => t.maskGapFrames(68, 34, 60, 'target-start'), RangeError);
+  assert.throws(() => t.maskGapFrames(116, 150, 60, 'sideways'), RangeError);
+  // Every pairing on offer is either refused or gives a whole number of frames that,
+  // added to the target, is exactly the delay. None comes out as a made-up frame.
+  const table = [];
   for (const target of CONFIG.timing.targetMs) {
     for (const delay of CONFIG.timing.maskDelayMs) {
+      if (!t.maskDelayAllowed(target, delay, 'target-start')) {
+        assert.ok(delay < target);
+        assert.throws(() => t.maskGapFrames(target, delay, 60), RangeError);
+        table.push(`${target}/${delay}:refused`);
+        continue;
+      }
       const gap = t.maskGapFrames(target, delay, 60);
       assert.ok(Number.isInteger(gap) && gap >= 0);
+      assert.equal(t.msToFrames(target, 60) + gap, t.msToFrames(delay, 60));
+      table.push(`${target}/${delay}:${gap}`);
     }
   }
+  // The whole table at 60 Hz: target ms / delay ms : blank frames.
+  assert.deepEqual(table, [
+    '34/68:2', '34/83:3', '34/116:5', '34/150:7',
+    '68/68:0', '68/83:1', '68/116:3', '68/150:5',
+    '116/68:refused', '116/83:refused', '116/116:0', '116/150:2',
+  ]);
+});
+
+test('counted from the end of the target, the delay is the blank itself', () => {
+  assert.equal(t.maskGapFrames(116, 150, 60, 'target-end'), 9);
+  assert.equal(t.maskGapFrames(116, 68, 60, 'target-end'), 4);
+  assert.equal(t.maskGapFrames(116, 0, 60, 'target-end'), 0);
+  assert.equal(t.maskDelayAllowed(116, 68, 'target-end'), true);
+  assert.throws(() => t.maskGapFrames(116, -10, 60, 'target-end'), RangeError);
 });
 
 test('other refresh rates keep the duration, not the frame count', () => {
