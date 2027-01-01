@@ -2,26 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Near Vision Trainer</title>
-  <style>
-    html, body { height: 100%; margin: 0; }
-    body {
-      display: flex; align-items: center; justify-content: center;
-      background: #bcbcbc; color: #1a1a1a;
-      font: 18px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-      text-align: center; padding: 24px; box-sizing: border-box;
-    }
-    h1 { font-size: 28px; margin: 0 0 8px; }
-    p { margin: 4px 0; }
-    .small { font-size: 14px; opacity: 0.75; }
-  </style>
+  <meta name="description" content="A personal near-vision practice routine. Not a clinical eye exam.">
+  <meta name="theme-color" content="#bcbcbc">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Vision Trainer">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <main>
-    <h1>Near Vision Trainer</h1>
-    <p>Placeholder page. The site is published and working.</p>
-    <p class="small">Stage 0 (repository setup). The app itself arrives in Stage 1.</p>
-  </main>
+  <div id="app"><p class="boot">Loading…</p></div>
+  <noscript><p style="padding:24px">This app needs JavaScript to run.</p></noscript>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -18,10 +18,12 @@ A static site (HTML, CSS and JavaScript modules) with no build step, no backend,
 
 ## Development
 
-Pure logic lives in modules with no DOM access and has unit tests, run with:
+There is no build step. The site is served exactly as the files are written.
 
-```
-node --test
-```
+- `js/logic/` holds the pure logic (unit conversion, linear light, dithering, Gabor maths, letter coverage, frame timing). It has no DOM access.
+- `js/config.js` holds every tunable value, each labelled as published or as an assumption.
+- `tests/` holds the unit tests. Run them with `node --test`.
+- `tools/dev-server.mjs` serves the folder on this computer for a quick look: `node tools/dev-server.mjs`, then open http://127.0.0.1:8765/.
+- `tools/make-icons.mjs` regenerates the icons in `icons/`.
 
-The tests arrive with Stage 1.
+When publishing a new version, change the version number in both `js/version.js` and `sw.js`. A unit test fails if they differ or if a file is missing from the offline list.

@@ -1,0 +1,11 @@
+{
+  "name": "near-vision-trainer",
+  "private": true,
+  "type": "module",
+  "description": "Static site. No build step and no dependencies. This file only tells Node to treat .js files as ES modules so the unit tests can run.",
+  "scripts": {
+    "test": "node --test",
+    "serve": "node tools/dev-server.mjs",
+    "icons": "node tools/make-icons.mjs"
+  }
+}
