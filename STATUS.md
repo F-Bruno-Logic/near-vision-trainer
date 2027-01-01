@@ -2,7 +2,64 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
-## 2027-01-01: Exercises brought in line with the original (version 0.3.3), waiting for Frank's iPad test
+## 2027-01-01: Version 0.3.3 tested on the iPad
+
+### Current stage and state
+
+Stage 3 is tested on the iPad in its corrected form (version 0.3.3) and works. Nothing new was built for this entry. Stage 4 has not started and waits for Frank's go-ahead.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 122 pass, 0 fail (`node --test`).
+
+### Frank's test results (version 0.3.3, iPad A16 11-inch, Home Screen app, landscape, session of 5:14 PM)
+
+- Full session finished: 170 of 210 right (81%). Time on the exercises 8 min 8 s.
+- **Flash timing: all 210 trials ran as requested.** This settles the doubt from the desktop runs, where a few flashes ran one frame long: on the iPad none did.
+- The three new exercises were clear after their practice.
+- The ring is comfortable and is gone cleanly before the flash.
+- Yes/No with half the trials empty: fine.
+- "Patch, then neighbours" at its starting speed: seemed okay.
+- Button arrangement: he liked the one he tested, "Around the picture" (the default). He asked to be shown what the other one looks like; a drawing was given in chat.
+- He recalls that the original let the user adjust the speed (something like hard, medium, easy).
+- Levels reached (settings: 2 cycles per degree, upright, patch flash 116 ms, followers start 150 ms after the patch, neighbours 4 stripe-widths, crowd of 8, letter flash 250 ms):
+
+  | Exercise | Level reached | Right |
+  | --- | --- | --- |
+  | Shrinking E | logMAR 0.46 | 15 of 20 |
+  | Striped patch: yes or no | 3.8% | 19 of 25, yes to nothing 1 of 13 |
+  | Striped patch: first or second | 4.0% | 20 of 25 |
+  | Patch between neighbours | 2.0% | 20 of 25 |
+  | Fading E | 10% (rough) | 16 of 20 |
+  | Patch, then a crowd | 4.5% | 20 of 25, yes to nothing 0 of 12 |
+  | Patch, then neighbours | 4.0% | 21 of 25 |
+  | Neighbours twice | 3.4% | 21 of 25 |
+  | Crowded E | logMAR 0.47 | 18 of 20 |
+
+Reading of these results:
+
+- Every patch exercise now ends between 2% and 4.5%, with 19 to 21 of 25 right, which is where the adaptive rule is meant to hold the user. The 32% of "Neighbours then cover" in version 0.3.0 has no counterpart: the exercise that replaced it ended at 3.4%.
+- One "Yes" to nothing in 25 empty trials: he is not guessing Yes.
+- The patch between neighbours (2.0%) was seen at a lower contrast than the patch alone (4.0%). That is the direction the published work describes for neighbours in line with the target, but it is one session of 25 trials each, so it is noted and not relied on.
+- Shrinking E ended at logMAR 0.46 against 0.35 in the afternoon session, and Fading E at 10% against 7.1%. Crowded E was unchanged (0.47). This was his second full session of the day plus testing, late in the afternoon; one session does not show a trend either way.
+- Patch levels of this session are not comparable with the 0.3.0 session (different patch size, different exercises).
+
+### Open questions for Frank
+
+1. Confirm the button arrangement after seeing the drawing of the other one.
+2. Redo the vision evaluation once, with the chosen arrangement and the ring, so the baseline is like for like from here on.
+3. What to build next: Stage 4 (program logic), or first proposals 6, 8 and 9 from the entry of version 0.3.2.
+
+### Notes for Stage 4
+
+- The original's speed setting had five steps (faster, fast, medium, slow, slower) and changed only the pause before each trial, not the length of the flashes. The flash lengths and delays were set by the program for each session. Frank remembers a speed choice; a pace setting of this kind fits Stage 4.
+- The original allowed one session a day. Two were done today for testing.
+
+### Known issues
+
+- The baseline evaluation (1:08 PM, version 0.2.0) was made with a cross and with the buttons at the bottom centre.
+- Other known issues are unchanged from the entries below.
+
+## 2027-01-01: Exercises brought in line with the original (version 0.3.3)
 
 ### Current stage and state
 
