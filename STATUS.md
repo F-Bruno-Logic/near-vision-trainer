@@ -2,11 +2,11 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
-## 2027-01-01: Stage 1 built, waiting for iPad test (version 0.1.0)
+## 2027-01-01: Stage 1 built and tested on the iPad (version 0.1.0)
 
 ### Current stage and state
 
-Stage 1 (display test bench) is built and published as version 0.1.0. It has been tried only on the PC, in a desktop browser at pixel ratio 1. It has not been tested on the iPad yet. Stage 2 has not started and waits for Frank's test results and go-ahead.
+Stage 1 (display test bench) is built and published as version 0.1.0. Frank tested it on the iPad on 2027-01-01 and the checks he ran all passed (see his results below). The Letter E tab has not been reported on yet. Stage 2 has not started and waits for Frank's go-ahead.
 
 - Published site: https://f-bruno-logic.github.io/near-vision-trainer/
 - Unit tests: 57 pass, 0 fail (`node --test`).
@@ -73,7 +73,7 @@ Visual angle uses the small-angle form (1 degree = 6.981 mm at 40 cm), which giv
 
 ### Known issues
 
-- Not yet tested on an iPad. Everything iPad-specific (Home Screen install, separate storage, zoom blocking, Low Power Mode halving the frame rate) is based on earlier iPadOS versions and needs confirming on 27.2.
+- On the iPad (iPadOS 27.2) Home Screen install, zoom blocking and offline use are confirmed. Still unconfirmed there: that Low Power Mode halves the frame rate, and that the Home Screen app's storage is separate from Safari's.
 - "Actual frames" are inferred from the time between frame callbacks. The browser cannot report when light left the screen.
 - On the iPad at 40 cm one pixel is logMAR -0.08, so the smallest size offered is -0.05, and sizes under about 0.3 have strokes under 2.5 pixels.
 - Windows display scaling of 150% or 250% on the Surface Book may misalign canvas pixels. Untested.
@@ -82,7 +82,16 @@ Visual angle uses the small-angle form (1 degree = 6.981 mm at 40 cm), which giv
 
 ### Frank's test results
 
-None yet.
+2027-01-01, iPad (A16) 11-inch, version 0.1.0, installed to the Home Screen:
+
+- **Settings:** True Tone off, Night Shift off, Low Power Mode off, auto-brightness off, brightness a little under half. This iPad has no Display Zoom option.
+- **Calibration:** the 264 ppi preset matched a bank card exactly. Saved.
+- **Pixels tab:** with glasses on, the 1-pixel horizontal and vertical lines are visible; without glasses the striped squares look plain grey.
+- **Gabor tab:** with glasses on, the patch starts to be barely visible at 2% to 3% contrast.
+- **Timing tab:** 20 flashes, every line OK.
+- **Zoom:** pinch did not zoom.
+- **Offline:** the app still opened in Airplane Mode.
+- **Not reported yet:** the Letter E tab; which glasses were worn (reading or distance); the refresh rate shown on the home screen.
 
 ## 2027-01-01: Stage 0 complete
 
