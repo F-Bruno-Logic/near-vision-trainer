@@ -69,6 +69,98 @@ export function trainingTotals(sessions) {
   };
 }
 
+// --- each kind of round over time ---------------------------------------------------------
+
+// The level reached in every round of the program and of the short sessions after it,
+// grouped by kind of round, in the order the kinds are given.
+//   kinds: the kinds of round, in the order to show them
+//   [{ type, unit, points: [{ label, day, value }] }]   value is a log10 level
+export function kindSeries(sessions, kinds) {
+  const scored = [...programHistory(sessions), ...maintenanceHistory(sessions)]
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const byKind = new Map(kinds.map((type) => [type, { type, unit: null, points: [] }]));
+  for (const s of scored) {
+    const label = s.mode === 'maintenance' ? `Short ${s.program.number}` : `Session ${s.program.number}`;
+    const seen = new Map();
+    for (const b of s.blocks || []) {
+      const r = b.result;
+      if (!b.type || !byKind.has(b.type) || !r) continue;
+      let value = null;
+      if (r.atCeiling) value = 0;
+      else if (r.value !== null && r.value !== undefined) value = r.value;
+      else if (r.lastValue !== null && r.lastValue !== undefined) value = r.lastValue;
+      if (value === null) continue;
+      byKind.get(b.type).unit = r.unit;
+      if (!seen.has(b.type)) seen.set(b.type, []);
+      seen.get(b.type).push(value);
+    }
+    // A kind done more than once in a session counts once, at its average level.
+    for (const [type, values] of seen) {
+      const value = values.reduce((a, c) => a + c, 0) / values.length;
+      byKind.get(type).points.push({ label, day: localDay(s.startedAt), value: Number(value.toFixed(4)) });
+    }
+  }
+  return [...byKind.values()].filter((k) => k.points.length);
+}
+
+// --- how regularly ------------------------------------------------------------------------
+
+const MS_DAY = 86400000;
+const atNoon = (day) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
+};
+
+// The first day of the week a day falls in. weekStartsOn: 0 = Sunday, 1 = Monday.
+export function weekStart(day, weekStartsOn = 0) {
+  const date = atNoon(day);
+  const back = (date.getDay() - weekStartsOn + 7) % 7;
+  return localDay(new Date(date.getTime() - back * MS_DAY));
+}
+
+// Sessions of the program (and short sessions after it) in each of the latest weeks,
+// oldest first, ending with the present week. Never starts before the first session's
+// week, and never holds more than `weeks` weeks.
+//   [{ start: 'YYYY-MM-DD', count }]
+export function weeklySessions(sessions, now, { weeks = 12, weekStartsOn = 0 } = {}) {
+  const scored = [...programHistory(sessions), ...maintenanceHistory(sessions)];
+  if (!scored.length) return [];
+  const counts = new Map();
+  for (const s of scored) {
+    const start = weekStart(localDay(s.startedAt), weekStartsOn);
+    counts.set(start, (counts.get(start) || 0) + 1);
+  }
+  const thisWeek = weekStart(localDay(now), weekStartsOn);
+  const firstWeek = [...counts.keys()].sort()[0];
+  const out = [];
+  let start = thisWeek;
+  while (out.length < weeks && start >= firstWeek) {
+    out.unshift({ start, count: counts.get(start) || 0 });
+    start = localDay(new Date(atNoon(start).getTime() - 7 * MS_DAY));
+  }
+  return out;
+}
+
+// Weeks in a row with at least `advised` sessions.
+//   weekly: from weeklySessions, ending with the present week
+//   current  the run that is still going. The present week counts once it has reached
+//            the advised number; until then it neither adds to the run nor breaks it.
+//   best     the longest run in the weeks given
+export function weekStreak(weekly, advised) {
+  let best = 0;
+  let run = 0;
+  for (const w of weekly) {
+    run = w.count >= advised ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  if (!weekly.length) return { current: 0, best: 0, thisWeek: 0 };
+  const last = weekly[weekly.length - 1];
+  let current = 0;
+  const closed = last.count >= advised ? weekly : weekly.slice(0, -1);
+  for (let i = closed.length - 1; i >= 0 && closed[i].count >= advised; i--) current += 1;
+  return { current, best, thisWeek: last.count };
+}
+
 // --- charts ------------------------------------------------------------------------------
 
 // A range that holds every value with a little room, never of zero height.

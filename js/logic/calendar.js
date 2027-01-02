@@ -51,7 +51,7 @@ export function firstOccurrence(days, time, from) {
 }
 
 // The text of the calendar file.
-//   days: ['MO', 'WE', 'FR'], time: '19:00' (local, and it stays local when travelling)
+//   days: ['MO', 'WE', 'FR'], time: '19:00' (local, and it stays local when traveling)
 //   uid: any unique string; now: when the file is made
 export function calendarFile({ days, time, durationMinutes = 15, title, description = '', uid, now = new Date() }) {
   const chosen = cleanDays(days);

@@ -90,7 +90,7 @@ export function fixationPicture(ppd) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = BG_CSS;
   ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = `rgb(${ring.greyCode}, ${ring.greyCode}, ${ring.greyCode})`;
+  ctx.strokeStyle = `rgb(${ring.grayCode}, ${ring.grayCode}, ${ring.grayCode})`;
   ctx.lineWidth = thick;
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, radius - thick / 2, 0, 2 * Math.PI);

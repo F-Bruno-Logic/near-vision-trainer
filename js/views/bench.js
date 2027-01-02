@@ -83,7 +83,7 @@ export function benchView() {
     h('details', { class: 'prep' },
       h('summary', null, 'Before you judge the screen'),
       h('ul', null,
-        h('li', null, 'Hold the screen at 40 cm. A 40 cm string or ruler helps.'),
+        h('li', null, 'Hold the screen at 40 cm (16 inches). A string or ruler of that length helps.'),
         h('li', null, 'Dim the room. Set brightness to a level you will keep, with auto-brightness off.'),
         h('li', null, 'Turn off True Tone, Night Shift and Low Power Mode.'),
         h('li', null, 'Keep Display Zoom on its default setting, and Safari\'s page zoom at 100%.'),

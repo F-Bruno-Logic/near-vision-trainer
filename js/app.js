@@ -14,6 +14,8 @@ import { setupView } from './views/setup.js';
 import { progressView } from './views/progress.js';
 import { resultsView } from './views/results.js';
 import { trainView } from './views/train.js';
+import { helpView } from './views/help.js';
+import { flow } from './ui/flow.js';
 
 const routes = {
   home: { title: 'Near Vision Trainer', view: homeView },
@@ -26,6 +28,7 @@ const routes = {
   evaluate: { title: 'Vision evaluation', view: evaluateView },
   crowded: { title: 'Flashed letter test', view: crowdedView },
   results: { title: 'Results', view: resultsView },
+  help: { title: 'Help', view: helpView },
 };
 
 const root = document.getElementById('app');
@@ -43,6 +46,8 @@ function render() {
   }
   const name = routeName();
   const route = routes[name];
+  // "The session follows this evaluation" holds only while the evaluation is open.
+  if (name !== 'evaluate') flow.afterEvaluation = null;
   const result = route.view({ rerender: render });
   cleanup = result.cleanup || null;
   fill(root,

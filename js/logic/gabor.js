@@ -1,8 +1,8 @@
-// Gabor patch maths. No DOM access.
+// Gabor patch math. No DOM access.
 //
 // Luminance = L0 * [1 + c * cos(2*pi*f*x' + phase) * exp(-(x^2 + y^2) / (2*sigma^2))]
 //
-// Screen coordinates: x to the right, y downward, in degrees from the patch centre.
+// Screen coordinates: x to the right, y downward, in degrees from the patch center.
 // Orientation 0 means vertical bars; positive angles turn the bars clockwise.
 //
 // An "element" is one patch:
@@ -20,7 +20,7 @@ export function gaborValue(dxDeg, dyDeg, el) {
 }
 
 // Add one element's contrast modulation into `field` (width w, height h, row-major).
-// The field centre is the pixel boundary at (w/2, h/2). Each pixel is sampled at its centre.
+// The field center is the pixel boundary at (w/2, h/2). Each pixel is sampled at its center.
 export function addGabor(field, w, h, ppd, el) {
   const cx = w / 2 + el.xDeg * ppd;
   const cy = h / 2 + el.yDeg * ppd;

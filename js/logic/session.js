@@ -8,6 +8,7 @@
 
 import { minLogMarForDisplay } from './units.js';
 import { msToFrames, maskGapFrames, maskDelayAllowed } from './timing.js';
+import { isCrowd } from './layout.js';
 import { createStaircase, currentValue, recordResponse, staircaseResult } from './staircase.js';
 
 const idx = (value, unit) => Math.round(value / unit);
@@ -121,10 +122,11 @@ export function paramSignature(cfg, exercise, plan) {
     `shape=${g.sigmaWavelengths.toFixed(3)}x${g.cutoffSigmas.toFixed(3)}`,
     `sf=${plan.sfCpd}`, `ori=${plan.oriDeg}`, `targetMs=${plan.targetMs}`,
   ];
-  const neighbours = (x) => x === 'flanked' || x === 'flankers' || x === 'cross';
-  if (neighbours(exercise.arrangement) || neighbours(exercise.after)) parts.push(`dist=${plan.flankerDistanceWavelengths}`);
+  const neighbors = (x) => x === 'flanked' || x === 'flankers' || x === 'cross' || x === 'crowd-pair';
+  if (neighbors(exercise.arrangement) || neighbors(exercise.after)) parts.push(`dist=${plan.flankerDistanceWavelengths}`);
   if (exercise.task === 'stronger') parts.push(`ped=${cfg.training.stronger.pedestalContrast}`);
-  if (exercise.after === 'crowd') parts.push(`crowd=${plan.crowdCount}`);
+  if (isCrowd(exercise.after)) parts.push(`crowd=${plan.crowdCount}`);
+  if (exercise.after === 'crowd-pair') parts.push('pair');
   if (exercise.after) {
     parts.push(`delayMs=${plan.maskDelayMs}`);
     if (cfg.timing.maskDelayFrom !== 'target-start') parts.push(`from=${cfg.timing.maskDelayFrom}`);
@@ -351,9 +353,9 @@ export function typeOf(cfg, exercise) {
 
 // --- Practice before an exercise that is new to the user -------------------------------
 
-// New means: never practised, and not in any finished session.
-export function needsPractice(exerciseId, sessions, practised) {
-  if ((practised || []).includes(exerciseId)) return false;
+// New means: never practiced, and not in any finished session.
+export function needsPractice(exerciseId, sessions, practiced) {
+  if ((practiced || []).includes(exerciseId)) return false;
   return !sessions.some((s) => s.complete && (s.blocks || []).some((b) => b.id === exerciseId));
 }
 

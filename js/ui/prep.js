@@ -6,11 +6,14 @@ import { CONFIG } from '../config.js';
 import { display } from '../display.js';
 import * as store from '../store.js';
 import { unlockAudio, audioState, sounds } from './audio.js';
+import { currentPrefs, answerLayoutValue } from '../logic/profile.js';
 
 const PREFS_KEY = 'preferences';
 
+export { answerLayoutValue };
+
 export async function loadPrefs() {
-  return (await store.get(PREFS_KEY)) || {};
+  return currentPrefs(await store.get(PREFS_KEY));
 }
 
 // Merge a change into the saved preferences.
@@ -55,7 +58,7 @@ export function checklist(glasses = null) {
     h('h2', null, 'Before you start'),
     h('ul', { class: 'checks' },
       h('li', null, glassesLine(glasses)),
-      h('li', null, 'Hold the screen 40 cm from your eyes. A 40 cm string or ruler helps. Keep that distance throughout.'),
+      h('li', null, 'Hold the screen 40 cm (16 inches) from your eyes. A string or ruler of that length helps. Keep that distance throughout.'),
       h('li', null, 'Dim the room, and avoid reflections on the screen.'),
       h('li', null, 'True Tone, Night Shift, Low Power Mode and auto-brightness off.'),
       h('li', null, 'Brightness at the level you always use for this app.'),
@@ -69,11 +72,11 @@ export function checklist(glasses = null) {
 export const DEFAULT_ANSWER_LAYOUT = 'around';
 export const ANSWER_LAYOUTS = [
   { value: 'around', label: 'Around the picture' },
-  // Up at the top centre, down at the bottom centre, left and right (and the two word
+  // Up at the top center, down at the bottom center, left and right (and the two word
   // buttons) in the bottom corners: where the original app put them.
   { value: 'edges', label: 'Screen edges and corners' },
   { value: 'left', label: 'Bottom left' },
-  { value: 'centre', label: 'Bottom centre' },
+  { value: 'center', label: 'Bottom center' },
   { value: 'right', label: 'Bottom right' },
 ];
 
@@ -83,8 +86,8 @@ export function answerLayoutFrom(prefs) {
 }
 
 export function answerLayoutLabel(value) {
-  const found = ANSWER_LAYOUTS.find((o) => o.value === value);
-  return found ? found.label.toLowerCase() : 'bottom centre';
+  const found = ANSWER_LAYOUTS.find((o) => o.value === answerLayoutValue(value));
+  return found ? found.label.toLowerCase() : 'bottom center';
 }
 
 export function answerSideField(side, onChange) {
@@ -104,9 +107,9 @@ export function soundTest() {
     setTimeout(() => {
       const state = audioState();
       note.textContent = !available || state === 'none'
-        ? 'This browser cannot play the tones. The tick and cross still show.'
+        ? 'This browser cannot play the tones. The check mark and the X still show.'
         : state === 'running'
-          ? 'You should have heard a high tone, then a low tone. If not, turn the volume up. The tick and cross show either way.'
+          ? 'You should have heard a high tone, then a low tone. If not, turn the volume up. The check mark and the X show either way.'
           : `The browser has not started sound yet (${state}). Tap Test sound again.`;
     }, 800);
   };

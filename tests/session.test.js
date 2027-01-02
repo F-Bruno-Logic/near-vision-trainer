@@ -29,7 +29,7 @@ test('a session is about 210 trials and covers every exercise in the brief', () 
   has((e) => e.kind === 'gabor' && e.response === 'yesno' && e.arrangement === 'alone');
   has((e) => e.kind === 'gabor' && e.response === 'interval' && e.arrangement === 'alone' && !e.after);
   has((e) => e.kind === 'gabor' && e.arrangement === 'flanked' && !e.after);
-  has((e) => e.kind === 'gabor' && e.arrangement === 'alone' && e.after === 'crowd');
+  has((e) => e.kind === 'gabor' && e.arrangement === 'alone' && e.after === 'crowd-pair');
   has((e) => e.kind === 'gabor' && e.arrangement === 'alone' && e.after === 'flankers');
   has((e) => e.kind === 'gabor' && e.arrangement === 'flanked' && e.after === 'flankers');
   // The target flash itself holds the target alone or between two flankers, nothing else.
@@ -68,11 +68,16 @@ test('signature changes only with the settings an exercise uses', () => {
   assert.notEqual(s.paramSignature(CONFIG, alone, PLAN), s.paramSignature(CONFIG, alone, { ...PLAN, sfCpd: 8 }));
   const masked = byId('gabor-then-flankers');
   assert.notEqual(s.paramSignature(CONFIG, masked, PLAN), s.paramSignature(CONFIG, masked, { ...PLAN, maskDelayMs: 68 }));
-  // The late neighbours sit at the flanker distance, so that setting matters here too.
+  // The late neighbors sit at the flanker distance, so that setting matters here too.
   assert.notEqual(s.paramSignature(CONFIG, masked, PLAN), s.paramSignature(CONFIG, masked, wider));
   const crowd = byId('gabor-then-crowd');
   assert.notEqual(s.paramSignature(CONFIG, crowd, PLAN), s.paramSignature(CONFIG, crowd, { ...PLAN, crowdCount: 4 }));
-  assert.equal(s.paramSignature(CONFIG, crowd, PLAN), s.paramSignature(CONFIG, crowd, wider));
+  // Its crowd holds the pair of late neighbors, which sit at the neighbor distance.
+  assert.notEqual(s.paramSignature(CONFIG, crowd, PLAN), s.paramSignature(CONFIG, crowd, wider));
+  // The crowd alone does not: only the neighbors shown with the target use the distance.
+  const crowdOnly = { ...crowd, id: 'x', after: 'crowd' };
+  assert.equal(s.paramSignature(CONFIG, crowdOnly, PLAN), s.paramSignature(CONFIG, crowdOnly, wider));
+  assert.notEqual(s.paramSignature(CONFIG, crowdOnly, PLAN), s.paramSignature(CONFIG, { ...crowd, id: 'x' }, PLAN));
   assert.notEqual(s.paramSignature(CONFIG, alone, PLAN), s.paramSignature(CONFIG, byId('gabor-yesno'), PLAN));
 });
 
@@ -205,7 +210,7 @@ test('timeline of a first-or-second trial: target in one flash only, answer afte
   assert.deepEqual([other[2].target, other[4].target], [true, false]);
 });
 
-test('timeline with late neighbours: the delay is counted from the start of the target', () => {
+test('timeline with late neighbors: the delay is counted from the start of the target', () => {
   const ex = byId('gabor-then-flankers');
   const p = s.trialPhases(CONFIG, ex, PLAN, 60, { waitMs: 500, interval: 1 });
   assert.deepEqual(p.map((x) => x.show),
@@ -288,7 +293,7 @@ test('timeline of the crowd exercise: the crowd comes after the target, also whe
   }
 });
 
-test('neighbours twice: flankers with the target flash, and again as the mask', () => {
+test('neighbors twice: flankers with the target flash, and again as the mask', () => {
   const ex = byId('gabor-flanked-then-flankers');
   assert.equal(ex.arrangement, 'flanked');
   assert.equal(ex.after, 'flankers');
@@ -497,7 +502,7 @@ test('practice is easy: strong, and slow for the first trials only', () => {
   assert.equal(slow.sfCpd, PLAN.sfCpd);
   assert.deepEqual(s.practicePlan(CONFIG, PLAN, false), PLAN);
   const p = s.trialPhases(CONFIG, ex, slow, 60, { waitMs: 500, interval: 1 });
-  // Half a second of target, a quarter of blank, half a second of neighbours.
+  // Half a second of target, a quarter of blank, half a second of neighbors.
   assert.deepEqual(p.slice(2, 5).map((x) => [x.show, x.frames]), [['stimulus', 30], ['blank', 15], ['mask', 30]]);
   near(10 ** s.practiceValue(CONFIG, ex, true), 0.5);
   near(10 ** s.practiceValue(CONFIG, ex, false), 0.3);

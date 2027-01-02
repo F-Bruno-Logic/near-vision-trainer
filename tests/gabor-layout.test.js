@@ -10,7 +10,7 @@ const el = (over = {}) => ({
   xDeg: 0, yDeg: 0, sfCpd: 4, oriDeg: 0, phaseDeg: 0, sigmaDeg: 0.25, contrast: 1, cutoffSigmas: 4, ...over,
 });
 
-test('gabor value: peak at the centre, envelope and carrier as the formula says', () => {
+test('gabor value: peak at the center, envelope and carrier as the formula says', () => {
   near(g.gaborValue(0, 0, el()), 1);
   // Vertical bars: moving along y changes only the envelope.
   near(g.gaborValue(0, 0.25, el()), Math.exp(-0.5));
@@ -23,7 +23,7 @@ test('gabor value: peak at the centre, envelope and carrier as the formula says'
 test('orientation: 0 is vertical bars, 90 is horizontal bars, 45 tilts clockwise', () => {
   // 90 degrees: moving along x changes only the envelope.
   near(g.gaborValue(0.125, 0, el({ oriDeg: 90 })), Math.exp(-(0.125 ** 2) / (2 * 0.25 ** 2)));
-  // 45 degrees clockwise: the bar through the centre runs up and to the right (y is downward).
+  // 45 degrees clockwise: the bar through the center runs up and to the right (y is downward).
   const s = 0.1;
   near(g.gaborValue(s, -s, el({ oriDeg: 45 })), Math.exp(-(2 * s * s) / (2 * 0.25 ** 2)));
   assert.ok(g.gaborValue(s, s, el({ oriDeg: 45 })) < g.gaborValue(s, -s, el({ oriDeg: 45 })));
@@ -128,12 +128,12 @@ test('crowding: 4 to 11 flankers, distinct positions, none on the target', () =>
 });
 
 const clearOfTarget = (els, sfCpd) => {
-  // No patch reaches the middle: each centre is further away than the patch's own
+  // No patch reaches the middle: each center is further away than the patch's own
   // cut-off radius would need to cover it with anything but its faint skirt.
   for (const e of els) assert.ok(Math.hypot(e.xDeg, e.yDeg) >= 2 / sfCpd - 1e-9, 'a patch sits on the target');
 };
 
-test('what follows the target, late neighbours: two patches beside the middle, none on it', () => {
+test('what follows the target, late neighbors: two patches beside the middle, none on it', () => {
   for (const arrangement of ['alone', 'flanked']) {
     for (const oriDeg of CONFIG.gabor.orientationsDeg) {
       const spec = { arrangement, after: 'flankers', sfCpd: 4, oriDeg, flankerDistanceWavelengths: 3 };
@@ -179,6 +179,48 @@ test('what follows the target, crowd: a 3 by 3 grid with an empty middle, shifte
     clearOfTarget(moved, 2);
   }
   assert.ok(seen.size > 100, 'each patch moves by its own amount, afresh each time');
+});
+
+test('what follows the target, crowd with the late pair: one picture, the pair steady, no two patches smeared together', () => {
+  const base = { arrangement: 'flanked', after: 'crowd-pair', sfCpd: 2, oriDeg: 0, crowdCount: 8 };
+  const lambda = 1 / base.sfCpd;
+  const clear = CONFIG.crowding.pairClearanceWavelengths * lambda;
+  // How many crowd patches stay, by the distance of the pair: at the crowd's own spacing
+  // (4) and one stripe-width inside it (3) the pair takes the two in-line places; farther
+  // in, all eight stay.
+  const expectCrowd = { 4: 6, 3: 6, 2: 6, 1.5: 6 };
+  for (const dist of CONFIG.flankers.distancesWavelengths) {
+    const spec = { ...base, flankerDistanceWavelengths: dist };
+    const still = l.buildMask(CONFIG, spec, () => 0.5);
+    const pair = still.slice(0, 2);
+    const crowd = still.slice(2);
+    assert.equal(crowd.length, expectCrowd[dist], `crowd patches kept at distance ${dist}`);
+    // The pair sits exactly where the neighbors of the target flash sit.
+    const flankers = l.buildStimulus(CONFIG, { ...spec, targetPresent: false });
+    assert.deepEqual(pair.map((e) => [e.xDeg, e.yDeg]), flankers.map((e) => [e.xDeg, e.yDeg]));
+    for (const e of pair) assert.equal(e.contrast, CONFIG.mask.contrast);
+    for (const c of crowd) {
+      assert.equal(c.contrast, CONFIG.crowding.contrast);
+      for (const p of pair) assert.ok(Math.hypot(c.xDeg - p.xDeg, c.yDeg - p.yDeg) >= clear - 1e-9);
+    }
+    clearOfTarget(crowd, 2);
+    // The pair never moves; the crowd patches do, sideways only.
+    const rand = mulberry32(9);
+    for (let n = 0; n < 20; n++) {
+      const moved = l.buildMask(CONFIG, spec, rand);
+      assert.deepEqual(moved.slice(0, 2), pair);
+      moved.slice(2).forEach((e, i) => assert.equal(e.yDeg, crowd[i].yDeg));
+    }
+  }
+  // Turned stripes turn the whole picture with them.
+  const turned = l.buildMask(CONFIG, { ...base, oriDeg: 90, flankerDistanceWavelengths: 3 }, () => 0.5);
+  assert.equal(turned.length, 8);
+  near(Math.abs(turned[0].xDeg), 3 * lambda); near(turned[0].yDeg, 0);
+  // The crowd alone is unchanged by the pair's distance.
+  const alone = (dist) => l.buildMask(CONFIG, { ...base, after: 'crowd', flankerDistanceWavelengths: dist }, () => 0.5);
+  assert.deepEqual(alone(2), alone(4));
+  assert.equal(alone(2).length, 8);
+  assert.ok(l.isCrowd('crowd') && l.isCrowd('crowd-pair') && !l.isCrowd('flankers') && !l.isCrowd(null));
 });
 
 test('the target flash never holds a crowd, and an exercise with nothing after it has no mask', () => {

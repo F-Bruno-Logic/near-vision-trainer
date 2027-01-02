@@ -1,6 +1,6 @@
 // sRGB <-> linear luminance. No DOM access.
 // "Linear" is relative luminance from 0 (black) to 1 (white).
-// "Code" is the 8-bit grey level from 0 to 255 written to the screen.
+// "Code" is the 8-bit gray level from 0 to 255 written to the screen.
 
 export function srgbEncode(linear) {
   if (linear <= 0) return 0;
@@ -33,7 +33,7 @@ export function linearToNearestCode(linear) {
   return Math.round(linearToCodeExact(linear));
 }
 
-// Luminance change of one grey level at `code`, as a fraction of the luminance there.
+// Luminance change of one gray level at `code`, as a fraction of the luminance there.
 export function contrastStepAtCode(code) {
   return (CODE_TO_LINEAR[code + 1] - CODE_TO_LINEAR[code]) / CODE_TO_LINEAR[code];
 }

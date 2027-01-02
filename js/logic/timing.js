@@ -95,7 +95,7 @@ export function frameNumberAt(timeMs, startMs, periodMs) {
 // a mark whose index is schedule.length. Returns requested and actual frames per phase.
 // "Actual" is inferred from the time between frame callbacks; a browser cannot report
 // when light left the screen.
-export function analyseRun(schedule, marks, periodMs) {
+export function analyzeRun(schedule, marks, periodMs) {
   const timeOf = new Map(marks.map((m) => [m.index, m.t]));
   return schedule.map((p, i) => {
     const t0 = timeOf.get(i);

@@ -1,4 +1,4 @@
-/* The page background is grey level 188, the same grey every stimulus is drawn on
+/* The page background is gray level 188, the same gray every stimulus is drawn on
    (see display.backgroundCode in js/config.js). Keep the two in step. */
 :root {
   --bg: rgb(188, 188, 188);
@@ -178,7 +178,7 @@ details.prep summary { font-weight: 600; min-height: 28px; cursor: pointer; }
 .panel { padding-top: 4px; }
 
 /* Stimuli. These canvases are drawn one canvas pixel per screen pixel: never let CSS
-   resize them, and never put a different grey behind them. */
+   resize them, and never put a different gray behind them. */
 canvas.stim {
   display: block;
   flex: none;
@@ -193,7 +193,7 @@ canvas.stim {
   overflow: auto;
   background: var(--bg);
 }
-/* margin:auto centres the picture when it fits and still lets it scroll when it does not. */
+/* margin:auto centers the picture when it fits and still lets it scroll when it does not. */
 .stim-stage > * { margin: auto; }
 .stim-stage.tall { min-height: 300px; }
 .stim-stage.left { padding: 4px 0 10px; }
@@ -358,7 +358,7 @@ canvas.stim {
   grid-template-rows: repeat(3, 78px);
   gap: 6px;
 }
-.dpad-side-centre { left: 50%; transform: translateX(-50%); }
+.dpad-side-center { left: 50%; transform: translateX(-50%); }
 .dpad-side-left { left: calc(22px + env(safe-area-inset-left)); }
 .dpad-side-right { right: calc(22px + env(safe-area-inset-right)); }
 .dpad-btn {
@@ -405,7 +405,7 @@ canvas.stim {
 .dpad-side-around .dpad-left { top: 50%; right: calc(50% + var(--arrow-edge)); transform: translateY(-50%); }
 .dpad-side-around .dpad-right { top: 50%; left: calc(50% + var(--arrow-edge)); transform: translateY(-50%); }
 
-/* At the screen edges: up at the top centre, down at the bottom centre, left and right
+/* At the screen edges: up at the top center, down at the bottom center, left and right
    in the bottom corners. */
 .dpad-side-edges, .choice-side-edges {
   inset: 0;
@@ -438,7 +438,7 @@ canvas.stim {
   display: flex;
   gap: 14px;
 }
-.choice-side-centre { left: 50%; transform: translateX(-50%); }
+.choice-side-center { left: 50%; transform: translateX(-50%); }
 .choice-side-left { left: calc(22px + env(safe-area-inset-left)); }
 .choice-side-right { right: calc(22px + env(safe-area-inset-right)); }
 .choice-btn {
@@ -509,6 +509,7 @@ canvas.stim {
 /* --- Progress: charts, wide measures, reminders, backup ----------------------------- */
 .measure.wide { flex: 1 1 100%; max-width: none; margin: 12px 0; }
 .chart { display: block; width: 100%; max-width: 640px; height: auto; margin: 6px 0; }
+.measure.kind .chart { max-width: 420px; }
 .chart-grid { stroke: var(--line); stroke-width: 1; opacity: 0.55; }
 .chart-ref { stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 6 5; }
 .chart-line { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
@@ -530,3 +531,47 @@ canvas.stim {
 .field-slot { display: flex; align-items: flex-end; }
 .testing-switch { margin-top: 28px; }
 .trial-pause { margin-left: 8px; }
+
+/* Version 0.6.0: the overview, the reading bar, small charts for each kind of round. */
+.table.overview th[scope="row"] { text-align: left; font-weight: 600; }
+.table.overview td { white-space: nowrap; }
+.quiet { color: var(--ink-soft); }
+.about { margin: 8px 0 14px; }
+.about summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+.about dt { font-weight: 600; margin-top: 8px; }
+.about dd { margin: 2px 0 0; }
+
+.reading { position: relative; margin: 34px 0 26px; }
+.reading-track { display: flex; height: 26px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.reading-band { display: block; height: 100%; }
+.band-1 { background: #b4483c; }
+.band-2 { background: #cf8f3a; }
+.band-3 { background: #c9bf55; }
+.band-4 { background: #7fae5f; }
+.band-5 { background: #3f8f5c; }
+.reading-marks { position: absolute; left: 0; right: 0; top: 0; height: 26px; pointer-events: none; }
+.reading-mark { position: absolute; top: -6px; width: 0; height: 38px; border-left: 4px solid var(--ink); transform: translateX(-2px); }
+.reading-mark.then { border-left: 3px dashed var(--ink-soft); top: -2px; height: 32px; }
+.reading-mark-label {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  white-space: nowrap; font-size: 14px; font-weight: 700; padding-bottom: 2px;
+}
+.reading-mark.then .reading-mark-label { font-weight: 400; color: var(--ink-soft); bottom: auto; top: 100%; padding: 22px 0 0; }
+.reading-ticks { position: relative; height: 20px; margin-top: 2px; }
+.reading-tick { position: absolute; transform: translateX(-50%); font-size: 13px; color: var(--ink-soft); }
+.reading-tick:first-child { transform: none; }
+.reading-tick:last-child { transform: translateX(-100%); }
+.band-list { list-style: none; padding: 0; margin: 6px 0; }
+.band-list li { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.band-key { display: inline-block; width: 18px; height: 18px; border: 1px solid var(--ink); border-radius: 3px; flex: 0 0 auto; }
+
+.kind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 12px 0; }
+.measure.kind { max-width: none; margin: 0; }
+.chart-bar { fill: var(--line); }
+.chart-bar-met { fill: var(--primary); }
+
+.help h2 { margin-top: 26px; }
+.help li { margin: 6px 0; }
+.help dl dt { font-weight: 600; margin-top: 10px; }
+.help dl dd { margin: 2px 0 0; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }

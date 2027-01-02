@@ -15,17 +15,17 @@ test('sRGB encode and decode are inverses and hit the known points', () => {
   for (let code = 0; code < 256; code++) near(c.linearToCodeExact(c.codeToLinear(code)), code, 1e-9);
 });
 
-test('linear mid-grey falls between levels 187 and 188; the background is level 188', () => {
+test('linear mid-gray falls between levels 187 and 188; the background is level 188', () => {
   near(c.linearToCodeExact(0.5), 187.5, 0.05);
   assert.equal(CONFIG.display.backgroundCode, 188);
   near(c.codeToLinear(188), 0.503, 0.001);
 });
 
-test('one grey level at the background is about 1.2% of its luminance', () => {
+test('one gray level at the background is about 1.2% of its luminance', () => {
   near(c.contrastStepAtCode(188), 0.0118, 0.0005);
-  // So a 1% Gabor peaks at less than one grey level.
-  const levels = d.contrastInGreyLevels(0.01, 188);
-  assert.ok(levels > 0.7 && levels < 1, `1% contrast is ${levels} grey levels`);
+  // So a 1% Gabor peaks at less than one gray level.
+  const levels = d.contrastInGrayLevels(0.01, 188);
+  assert.ok(levels > 0.7 && levels < 1, `1% contrast is ${levels} gray levels`);
 });
 
 test('mulberry32 is repeatable and stays in [0, 1)', () => {
@@ -38,7 +38,7 @@ test('mulberry32 is repeatable and stays in [0, 1)', () => {
   }
 });
 
-test('dither only ever picks one of the two neighbouring levels', () => {
+test('dither only ever picks one of the two neighboring levels', () => {
   const l0 = c.codeToLinear(188);
   const l1 = c.codeToLinear(189);
   const target = l0 + 0.3 * (l1 - l0);
@@ -48,7 +48,7 @@ test('dither only ever picks one of the two neighbouring levels', () => {
   assert.equal(d.ditherLinearToCode(target, 0.999), 188);
 });
 
-test('a luminance that is exactly a grey level is never dithered', () => {
+test('a luminance that is exactly a gray level is never dithered', () => {
   for (const code of [0, 1, 100, 187, 188, 189, 254, 255]) {
     for (const u of [0, 0.5, 0.999999]) {
       assert.equal(d.ditherLinearToCode(c.codeToLinear(code), u), code);

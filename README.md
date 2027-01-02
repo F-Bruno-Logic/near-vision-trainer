@@ -12,7 +12,7 @@ A static site (HTML, CSS and JavaScript modules) with no build step, no backend,
 
 ## Important notes
 
-- This is a personal project. There is no licence: all rights reserved.
+- This is a personal project. There is no license: all rights reserved.
 - It is not a medical device. Its tests show a personal trend and are not a clinical eye exam.
 - It is provided as is, with no warranty of any kind.
 
@@ -20,8 +20,8 @@ A static site (HTML, CSS and JavaScript modules) with no build step, no backend,
 
 There is no build step. The site is served exactly as the files are written.
 
-- `js/logic/` holds the pure logic (unit conversion, linear light, dithering, Gabor maths, letter coverage, frame timing). It has no DOM access.
-- `js/config.js` holds every tunable value, each labelled as published or as an assumption.
+- `js/logic/` holds the pure logic (unit conversion, linear light, dithering, Gabor math, letter coverage, frame timing, the sessions and the program, the figures of the Progress screen). It has no DOM access.
+- `js/config.js` holds every tunable value, each labeled as published or as an assumption.
 - `tests/` holds the unit tests. Run them with `node --test`.
 - `tools/dev-server.mjs` serves the folder on this computer for a quick look: `node tools/dev-server.mjs`, then open http://127.0.0.1:8765/.
 - `tools/make-icons.mjs` regenerates the icons in `icons/`.

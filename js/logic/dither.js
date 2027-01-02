@@ -1,4 +1,4 @@
-// Turning linear luminance into 8-bit grey levels, with noise dithering. No DOM access.
+// Turning linear luminance into 8-bit gray levels, with noise dithering. No DOM access.
 
 import { CODE_TO_LINEAR, srgbEncode } from './color.js';
 
@@ -16,7 +16,7 @@ export function mulberry32(seed) {
 
 const EPS = 1e-9;
 
-// Pick one of the two grey levels around `linear`. `u` is a random number in [0, 1).
+// Pick one of the two gray levels around `linear`. `u` is a random number in [0, 1).
 // The probability of the upper level is set so that the average over many pixels
 // equals `linear` in linear light (not in encoded units).
 export function ditherLinearToCode(linear, u) {
@@ -43,7 +43,7 @@ export function nearestCode(linear) {
 }
 
 // `modulation` holds m for each pixel, where luminance = L0 * (1 + m) and L0 is the
-// luminance of the background grey level. Returns one grey level per pixel.
+// luminance of the background gray level. Returns one gray level per pixel.
 // A pixel with m exactly 0 always gets the background level itself.
 export function modulationToCodes(modulation, backgroundCode, { dither = true, rand = Math.random } = {}) {
   const l0 = CODE_TO_LINEAR[backgroundCode];
@@ -60,8 +60,8 @@ export function modulationToCodes(modulation, backgroundCode, { dither = true, r
   return out;
 }
 
-// Peak size of a contrast `c` pattern, measured in grey levels above the background.
-export function contrastInGreyLevels(contrast, backgroundCode) {
+// Peak size of a contrast `c` pattern, measured in gray levels above the background.
+export function contrastInGrayLevels(contrast, backgroundCode) {
   const l0 = CODE_TO_LINEAR[backgroundCode];
   const step = CODE_TO_LINEAR[backgroundCode + 1] - l0;
   return (contrast * l0) / step;

@@ -1,7 +1,7 @@
 // Handing a file to the user, and reading one back. Nothing is sent anywhere: the file
 // goes to the share sheet or the downloads folder of this device.
 
-// Resolves to 'shared', 'cancelled' or 'downloaded'.
+// Resolves to 'shared', 'canceled' or 'downloaded'.
 export async function deliverFile(name, text, type) {
   let file = null;
   try {
@@ -15,7 +15,7 @@ export async function deliverFile(name, text, type) {
       await navigator.share({ files: [file], title: name });
       return 'shared';
     } catch (err) {
-      if (err && err.name === 'AbortError') return 'cancelled';
+      if (err && err.name === 'AbortError') return 'canceled';
       // Otherwise fall through to a plain download.
     }
   }

@@ -23,7 +23,7 @@ export const display = {
     return Boolean(this.calibration);
   },
 
-  // Device pixels per millimetre. Before calibration this is only the browser's nominal
+  // Device pixels per millimeter. Before calibration this is only the browser's nominal
   // guess (96 CSS pixels per inch), which is wrong on most screens.
   get pxPerMm() {
     return this.calibration ? this.calibration.pxPerMm : pxPerMmFromPpi(96) * this.dpr;

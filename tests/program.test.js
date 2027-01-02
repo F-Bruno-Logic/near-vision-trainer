@@ -4,6 +4,7 @@ import * as p from '../js/logic/program.js';
 import * as s from '../js/logic/session.js';
 import { buildStimulus, buildMask, crossOffsets } from '../js/logic/layout.js';
 import { msToFrames } from '../js/logic/timing.js';
+import { EXERCISE_TEXT, TYPE_LABELS } from '../js/views/train-text.js';
 import { CONFIG } from '../js/config.js';
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
@@ -33,7 +34,19 @@ function run(count, opts = () => ({})) {
 
 test('every kind of patch exercise can be built, with a name of its own', () => {
   const all = s.allPatchExercises(CONFIG, 25);
-  assert.equal(all.length, 19); // ten kinds, two answers each, "stronger" only one
+  assert.equal(all.length, 21); // eleven kinds, two answers each, "stronger" only one
+  assert.equal(Object.keys(CONFIG.training.types).length, 11);
+  // Every one has its own words, and a name in the list to choose from.
+  for (const e of all) assert.ok(EXERCISE_TEXT[e.id], `words for ${e.id}`);
+  for (const type of Object.keys(CONFIG.training.types)) assert.ok(TYPE_LABELS[type], `label for ${type}`);
+  // The three crowd kinds, as the original's program told them apart.
+  const kind = (type) => CONFIG.training.types[type];
+  assert.deepEqual(kind('then-crowd'), { arrangement: 'alone', after: 'crowd-pair' });
+  assert.deepEqual(kind('flanked-then-crowd'), { arrangement: 'flanked', after: 'crowd-pair' });
+  assert.deepEqual(kind('flanked-then-crowd-only'), { arrangement: 'flanked', after: 'crowd' });
+  // The program uses every kind somewhere.
+  const used = new Set(CONFIG.program.levels.flatMap((level) => level.rounds));
+  for (const type of Object.keys(CONFIG.training.types)) assert.ok(used.has(type), `${type} is in a level`);
   assert.equal(new Set(all.map((e) => e.id)).size, all.length);
   // The six that existed before keep their names.
   for (const e of CONFIG.training.exercises.filter((x) => x.kind === 'gabor')) {
@@ -48,7 +61,7 @@ test('every kind of patch exercise can be built, with a name of its own', () => 
   assert.equal(s.exerciseFor(CONFIG, 'cross', 'yesno').id, 'gabor-cross-yesno');
 });
 
-test('the cross: two neighbours in line with the stripes and two side by side', () => {
+test('the cross: two neighbors in line with the stripes and two side by side', () => {
   const o = crossOffsets(0, 2);
   assert.equal(o.length, 4);
   // Upright stripes: in line means above and below, side by side means left and right.
@@ -314,7 +327,7 @@ test('the program ends at the target score after at least 25 sessions, or at 65'
   assert.equal(status(run(65, () => ({ total: 100 }))).completeWhy, 'most-sessions');
 });
 
-test('results have levelled off when nothing moved harder and the level stopped improving', () => {
+test('results have leveled off when nothing moved harder and the level stopped improving', () => {
   const flat = run(26, () => ({ contrast: 0.08 }));
   assert.equal(p.plateauReached(CONFIG, flat), true);
   assert.equal(p.plateauReached(CONFIG, flat.slice(0, 24)), false);      // fewer than 25 sessions

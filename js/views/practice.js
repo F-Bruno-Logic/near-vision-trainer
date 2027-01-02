@@ -1,5 +1,5 @@
 // Free practice, outside the program: the nine-exercise session with settings chosen by
-// hand, and any single exercise on its own. Nothing here counts towards the program.
+// hand, and any single exercise on its own. Nothing here counts toward the program.
 
 import { h, fill, button, selectField, checkField } from '../ui/dom.js';
 import { CONFIG } from '../config.js';
@@ -17,7 +17,7 @@ export function practiceView() {
   const box = h('div', { class: 'train' });
   const holder = { stage: null };
   let tryOut = false;
-  let practiseAll = false;
+  let practiceAll = false;
   let side = 'around';
   let plan = defaultPlan(CONFIG);
   // The single exercise on offer: a kind of patch exercise, or one of the letter ones.
@@ -48,7 +48,7 @@ export function practiceView() {
     };
     describe();
     const fromStart = CONFIG.timing.maskDelayFrom === 'target-start';
-    // A delay that cannot follow the chosen patch flash is greyed out, and a plan that
+    // A delay that cannot follow the chosen patch flash is grayed out, and a plan that
     // holds one is moved to the shortest delay that can.
     let delayField = null;
     const delayNote = h('p', { class: 'note' });
@@ -59,7 +59,7 @@ export function practiceView() {
       select.selectedIndex = choices.maskDelayMs.indexOf(plan.maskDelayMs);
       delayNote.textContent = !fromStart ? ''
         : moved ? `The delay was changed to ${plan.maskDelayMs} ms: counted from the start of the patch, it cannot be shorter than the patch flash.`
-          : 'The delay is counted from the start of the patch, so it cannot be shorter than the patch flash. Shorter ones are greyed out.';
+          : 'The delay is counted from the start of the patch, so it cannot be shorter than the patch flash. Shorter ones are grayed out.';
     };
     const setPlan = (key) => (v) => {
       const asked = { ...plan, [key]: v };
@@ -107,7 +107,7 @@ export function practiceView() {
     fill(box,
       message ? h('p', { class: 'warn' }, message) : null,
       refreshWarning(),
-      h('p', null, 'Practice outside the program. Nothing here counts towards the program or its score, and it is not limited to once a day.'),
+      h('p', null, 'Practice outside the program. Nothing here counts toward the program or its score, and it is not limited to once a day.'),
       paused && !mine ? h('p', { class: 'note' }, 'A session of the program is paused. Starting the nine-exercise session here throws it away.') : null,
 
       checklist(prefs.setup ? prefs.setup.glasses : null),
@@ -115,18 +115,18 @@ export function practiceView() {
       h('h2', null, 'Options'),
       h('div', { class: 'controls' },
         answerSideField(side, (v) => { side = v; }),
-        checkField('Practice trials before every exercise', practiseAll, (v) => { practiseAll = v; }),
+        checkField('Practice trials before every exercise', practiceAll, (v) => { practiceAll = v; }),
       ),
       soundTest(),
 
       h('h2', null, 'Settings'),
-      h('p', { class: 'note' }, 'These stay fixed while you practise. In the program they are chosen for you from session to session.'),
+      h('p', { class: 'note' }, 'These stay fixed while you practice. In the program they are chosen for you from session to session.'),
       h('div', { class: 'controls' },
         pick('Stripe width', 'sfCpd', (v) => `${v} cycles per degree`),
         pick('Stripe direction', 'oriDeg', (v) => orientationLabel(v)),
         pick('Patch flash', 'targetMs', (v) => `${v} ms`),
         delayField,
-        pick('Neighbour distance', 'flankerDistanceWavelengths', (v) => `${v} stripe-widths`),
+        pick('Neighbor distance', 'flankerDistanceWavelengths', (v) => `${v} stripe-widths`),
         pick('Crowd size', 'crowdCount', (v) => `${v} patches`),
         pick('Letter flash', 'letterMs', (v) => `${v} ms`),
       ),
@@ -170,7 +170,7 @@ export function practiceView() {
       plan: { ...plan },
       side,
       save: !isTryOut,
-      practiseAll,
+      practiceAll,
     };
     const result = await runSession(def, { paused, holder });
     if (result.status === 'stopped') {
@@ -188,7 +188,7 @@ export function practiceView() {
     const letter = LETTERS.find((e) => e.id === single.what);
     const exercise = letter ? { ...letter, trials: n } : exerciseFor(CONFIG, single.what, single.response, n);
     const result = await runSession({
-      mode: 'single', exercises: [exercise], plan: { ...plan }, side, save: false, practiseAll,
+      mode: 'single', exercises: [exercise], plan: { ...plan }, side, save: false, practiceAll,
     }, { holder });
     if (result.status === 'stopped') {
       showIntro('Exercise stopped.');

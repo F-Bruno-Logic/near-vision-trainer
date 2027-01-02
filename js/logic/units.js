@@ -1,4 +1,4 @@
-// Unit conversion: visual angle, millimetres, device pixels, logMAR. No DOM access.
+// Unit conversion: visual angle, millimeters, device pixels, logMAR. No DOM access.
 //
 // Visual angle uses the small-angle (arc length) form, so that at 40 cm
 // 1 mm = 8.594 arcminutes, as the brief states.

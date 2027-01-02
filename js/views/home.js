@@ -9,6 +9,7 @@ import * as store from '../store.js';
 import { loadPrefs } from '../ui/prep.js';
 import { programStatus } from '../logic/program.js';
 import { scoreBar, formatDay } from './results.js';
+import { weeklySessions, weekStreak } from '../logic/progress.js';
 
 // The program at a glance: what is next, the score, and what is due.
 async function programPanel(box) {
@@ -26,7 +27,7 @@ async function programPanel(box) {
   let line;
   let action;
   if (!prefs.setup) {
-    line = 'The program: one session a day at most, three a week advised, at least 25 sessions.';
+    line = 'The program: one session a day at most, three a week advised, at least 25 sessions. Four short questions set it up.';
     action = h('a', { class: 'btn big primary', href: '#/setup' }, 'Set up the program');
   } else if (pausedProgram) {
     line = `A session is paused after round ${paused.blocks.length} of ${paused.def.exercises.length}.`;
@@ -46,18 +47,26 @@ async function programPanel(box) {
 
   let due = null;
   if (prefs.setup && status.evaluation.kind === 'baseline') {
-    due = h('p', { class: 'warn' }, 'Do a vision evaluation before the first session. It becomes the baseline that later ones are compared with.');
+    due = h('p', { class: 'note' }, 'Your first session starts with a vision evaluation. It becomes the baseline that later ones are compared with.');
   } else if (status.evaluation.kind === 'due') {
-    due = h('p', { class: 'note' }, `${status.evaluation.sessionsSince} sessions since your last vision evaluation: a good time for another, on a day without a session.`);
+    due = h('p', { class: 'note' }, `${status.evaluation.sessionsSince} sessions since your last vision evaluation: your next session starts with one.`);
   } else if (status.state === 'complete' && status.evaluation.sessionsSince > 0) {
     due = h('p', { class: 'note' }, 'The program is finished: a vision evaluation now shows where you stand against your baseline.');
   }
+
+  // How regularly: this week against the advice, and the run of weeks that met it.
+  const advised = CONFIG.program.sessionsPerWeekAdvised;
+  const streak = weekStreak(weeklySessions(sessions, new Date(), { weeks: CONFIG.measures.weeksShown, weekStartsOn: CONFIG.measures.weekStartsOn }), advised);
+  const regular = prefs.setup && status.sessionsDone > 0 && status.state !== 'complete'
+    ? `This week: ${streak.thisWeek} of ${advised} sessions.${streak.current > 1 ? ` ${streak.current} weeks in a row with ${advised} or more.` : ''}`
+    : null;
 
   fill(box,
     h('p', { class: 'program-line' }, line),
     h('div', { class: 'actions' }, action),
     prefs.setup ? scoreBar(status) : null,
-    status.plateau ? h('p', { class: 'note' }, 'Your results have levelled off. You can finish the program on the session screen.') : null,
+    regular ? h('p', { class: 'note' }, regular) : null,
+    status.plateau ? h('p', { class: 'note' }, 'Your results have leveled off. You can finish the program on the session screen.') : null,
     prefs.programTesting ? h('p', { class: 'warn' }, 'Testing switch on: the one-session-a-day rule is off.') : null,
     due,
   );
@@ -131,6 +140,7 @@ export function homeView() {
       display.calibrated ? h('a', { class: 'btn', href: '#/setup' }, 'Program set-up') : null,
       display.calibrated ? h('a', { class: 'btn', href: '#/calibrate' }, 'Recalibrate screen') : null,
       h('a', { class: 'btn', href: '#/bench' }, 'Display test bench'),
+      h('a', { class: 'btn', href: '#/help' }, 'Help'),
     ),
 
     h('section', null,

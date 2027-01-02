@@ -29,7 +29,7 @@ export const EXERCISE_TEXT = {
     example: 'The patch, shown much stronger than in the exercise.',
   },
   'gabor-flanked': {
-    title: 'Patch between neighbours',
+    title: 'Patch between neighbors',
     lines: [
       'Two bright patches flash twice, numbered 1 and 2. In one of the two flashes a faint patch sits between them.',
       'Tap First or Second to say which flash held the middle patch.',
@@ -56,22 +56,22 @@ export const EXERCISE_TEXT = {
     exampleThen: 'Then: the crowd, every time.',
   },
   'gabor-then-flankers': {
-    title: 'Patch, then neighbours',
+    title: 'Patch, then neighbors',
     lines: [
       'Two flashes, 1 and 2. Each ends with two bright patches, one each side of the middle.',
       'In one flash a faint patch shows in the middle first. Which one: First or Second?',
     ],
     example: 'First, in one flash only: the faint patch (much stronger here).',
-    exampleThen: 'Then, in both flashes: the two neighbours.',
+    exampleThen: 'Then, in both flashes: the two neighbors.',
   },
   'gabor-flanked-then-flankers': {
-    title: 'Neighbours twice',
+    title: 'Neighbors twice',
     lines: [
       'Two flashes, 1 and 2. In each, two bright patches show twice in quick succession.',
       'In one flash a faint patch sits between them the first time. Which one: First or Second?',
     ],
     example: 'The first time, in one flash only: a faint patch in the middle (much stronger here).',
-    exampleThen: 'The second time, in both flashes: the neighbours alone.',
+    exampleThen: 'The second time, in both flashes: the neighbors alone.',
   },
   'e-crowded': {
     title: 'Crowded E',
@@ -101,7 +101,7 @@ Object.assign(EXERCISE_TEXT, {
     exampleThen: 'In the other: the same patch, stronger. The difference is far smaller in the exercise.',
   },
   'gabor-flanked-yesno': {
-    title: 'Patch between neighbours: yes or no',
+    title: 'Patch between neighbors: yes or no',
     lines: [
       'Two bright patches flash. On about half the trials a faint patch sits between them.',
       'Was the faint patch there: Yes or No?',
@@ -110,7 +110,7 @@ Object.assign(EXERCISE_TEXT, {
     example: `On about half the trials: the faint patch in the middle ${STRONG}.`,
   },
   'gabor-cross-interval': {
-    title: 'Patch among four neighbours',
+    title: 'Patch among four neighbors',
     lines: [
       'Four bright patches flash twice, numbered 1 and 2. In one flash a faint patch sits in the middle of them.',
       'Which flash held the middle patch: First or Second?',
@@ -119,7 +119,7 @@ Object.assign(EXERCISE_TEXT, {
     example: `The middle patch, in one flash only ${STRONG}.`,
   },
   'gabor-cross-yesno': {
-    title: 'Patch among four neighbours: yes or no',
+    title: 'Patch among four neighbors: yes or no',
     lines: [
       'Four bright patches flash. On about half the trials a faint patch sits in the middle of them.',
       'Was the faint patch there: Yes or No?',
@@ -128,58 +128,58 @@ Object.assign(EXERCISE_TEXT, {
     example: `On about half the trials: the faint patch in the middle ${STRONG}.`,
   },
   'gabor-then-flankers-yesno': {
-    title: 'Patch, then neighbours: yes or no',
+    title: 'Patch, then neighbors: yes or no',
     lines: [
       'A faint patch may flash in the middle. Then two bright patches flash, one each side of the middle, every time.',
       'Was the faint patch there before them: Yes or No?',
     ],
     example: `First: the faint patch, on about half the trials ${STRONG}.`,
-    exampleThen: 'Then: the two neighbours, every time.',
+    exampleThen: 'Then: the two neighbors, every time.',
   },
   'gabor-then-cross-interval': {
-    title: 'Patch, then four neighbours',
+    title: 'Patch, then four neighbors',
     lines: [
       'Two flashes, 1 and 2. Each ends with four bright patches around the middle.',
       'In one flash a faint patch shows in the middle first. Which one: First or Second?',
     ],
     example: `First, in one flash only: the faint patch ${STRONG}.`,
-    exampleThen: 'Then, in both flashes: the four neighbours.',
+    exampleThen: 'Then, in both flashes: the four neighbors.',
   },
   'gabor-then-cross-yesno': {
-    title: 'Patch, then four neighbours: yes or no',
+    title: 'Patch, then four neighbors: yes or no',
     lines: [
       'A faint patch may flash in the middle. Then four bright patches flash around the middle, every time.',
       'Was the faint patch there before them: Yes or No?',
     ],
     example: `First: the faint patch, on about half the trials ${STRONG}.`,
-    exampleThen: 'Then: the four neighbours, every time.',
+    exampleThen: 'Then: the four neighbors, every time.',
   },
   'gabor-flanked-then-flankers-yesno': {
-    title: 'Neighbours twice: yes or no',
+    title: 'Neighbors twice: yes or no',
     lines: [
       'Two bright patches show twice in quick succession.',
       'On about half the trials a faint patch sits between them the first time. Was it there: Yes or No?',
     ],
     example: `The first time, on about half the trials: a faint patch in the middle ${STRONG}.`,
-    exampleThen: 'The second time, every time: the neighbours alone.',
+    exampleThen: 'The second time, every time: the neighbors alone.',
   },
   'gabor-cross-then-cross-interval': {
-    title: 'Four neighbours twice',
+    title: 'Four neighbors twice',
     lines: [
       'Two flashes, 1 and 2. In each, four bright patches show twice in quick succession.',
       'In one flash a faint patch sits in the middle the first time. Which one: First or Second?',
     ],
     example: `The first time, in one flash only: a faint patch in the middle ${STRONG}.`,
-    exampleThen: 'The second time, in both flashes: the four neighbours alone.',
+    exampleThen: 'The second time, in both flashes: the four neighbors alone.',
   },
   'gabor-cross-then-cross-yesno': {
-    title: 'Four neighbours twice: yes or no',
+    title: 'Four neighbors twice: yes or no',
     lines: [
       'Four bright patches show twice in quick succession.',
       'On about half the trials a faint patch sits in the middle the first time. Was it there: Yes or No?',
     ],
     example: `The first time, on about half the trials: a faint patch in the middle ${STRONG}.`,
-    exampleThen: 'The second time, every time: the four neighbours alone.',
+    exampleThen: 'The second time, every time: the four neighbors alone.',
   },
   'gabor-then-crowd-interval': {
     title: 'Patch, then a crowd: first or second',
@@ -191,22 +191,40 @@ Object.assign(EXERCISE_TEXT, {
     exampleThen: 'Then, in both flashes: the crowd.',
   },
   'gabor-flanked-then-crowd-interval': {
-    title: 'Neighbours, then a crowd',
+    title: 'Neighbors, then neighbors in a crowd',
     lines: [
-      'Two flashes, 1 and 2. In each, two bright patches show, then a crowd of bright patches.',
+      'Two flashes, 1 and 2. In each, two bright patches show, then show again inside a crowd of bright patches.',
+      'In one flash a faint patch sits between the two the first time. Which one: First or Second?',
+    ],
+    example: `First, in one flash only: a faint patch between the two ${STRONG}.`,
+    exampleThen: 'Then, in both flashes: the two again, inside the crowd.',
+  },
+  'gabor-flanked-then-crowd-yesno': {
+    title: 'Neighbors, then neighbors in a crowd: yes or no',
+    lines: [
+      'Two bright patches flash, then flash again inside a crowd of bright patches.',
+      'On about half the trials a faint patch sits between the two the first time. Was it there: Yes or No?',
+    ],
+    example: `First, on about half the trials: a faint patch between the two ${STRONG}.`,
+    exampleThen: 'Then, every time: the two again, inside the crowd.',
+  },
+  'gabor-flanked-then-crowd-only-interval': {
+    title: 'Neighbors, then the crowd alone',
+    lines: [
+      'Two flashes, 1 and 2. In each, two bright patches show, then a crowd of bright patches takes their place.',
       'In one flash a faint patch sits between the two. Which one: First or Second?',
     ],
     example: `First, in one flash only: a faint patch between the two ${STRONG}.`,
-    exampleThen: 'Then, in both flashes: the crowd.',
+    exampleThen: 'Then, in both flashes: the crowd, without the two.',
   },
-  'gabor-flanked-then-crowd-yesno': {
-    title: 'Neighbours, then a crowd: yes or no',
+  'gabor-flanked-then-crowd-only-yesno': {
+    title: 'Neighbors, then the crowd alone: yes or no',
     lines: [
-      'Two bright patches flash, then a crowd of bright patches.',
+      'Two bright patches flash, then a crowd of bright patches takes their place.',
       'On about half the trials a faint patch sits between the two. Was it there: Yes or No?',
     ],
     example: `First, on about half the trials: a faint patch between the two ${STRONG}.`,
-    exampleThen: 'Then, every time: the crowd.',
+    exampleThen: 'Then, every time: the crowd, without the two.',
   },
 });
 
@@ -214,7 +232,7 @@ Object.assign(EXERCISE_TEXT, {
 const EARLIER_TITLES = {
   'gabor-crowded': 'Patch in a crowd',
   'gabor-masked': 'Patch then cover',
-  'gabor-flanked-masked': 'Neighbours then cover',
+  'gabor-flanked-masked': 'Neighbors then cover',
 };
 
 export function exerciseTitle(id) {
@@ -234,7 +252,7 @@ export function describePlan(plan) {
     plan.maskDelayMs !== undefined
       ? `what follows the patch starts ${plan.maskDelayMs} ms after it`
       : `cover after a ${plan.gapMs} ms blank`,
-    `neighbours ${plan.flankerDistanceWavelengths} stripe-widths away`,
+    `neighbors ${plan.flankerDistanceWavelengths} stripe-widths away`,
     `crowd of ${plan.crowdCount}`,
     plan.letterMs !== undefined ? `letter flash ${plan.letterMs} ms` : null,
   ].filter(Boolean).join(', ');
@@ -253,14 +271,15 @@ export function exerciseText(id) {
 export const TYPE_LABELS = {
   alone: 'Striped patch alone',
   stronger: 'Which flash was stronger',
-  flanked: 'Patch between two neighbours',
-  cross: 'Patch among four neighbours',
-  'then-flankers': 'Patch, then two neighbours',
-  'then-cross': 'Patch, then four neighbours',
-  'flanked-then-flankers': 'Two neighbours twice',
-  'cross-then-cross': 'Four neighbours twice',
+  flanked: 'Patch between two neighbors',
+  cross: 'Patch among four neighbors',
+  'then-flankers': 'Patch, then two neighbors',
+  'then-cross': 'Patch, then four neighbors',
+  'flanked-then-flankers': 'Two neighbors twice',
+  'cross-then-cross': 'Four neighbors twice',
   'then-crowd': 'Patch, then a crowd',
-  'flanked-then-crowd': 'Neighbours, then a crowd',
+  'flanked-then-crowd': 'Neighbors, then neighbors in a crowd',
+  'flanked-then-crowd-only': 'Neighbors, then the crowd alone',
 };
 
 export const RESPONSE_LABELS = { interval: 'First or Second', yesno: 'Yes or No' };

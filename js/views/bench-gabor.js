@@ -6,7 +6,7 @@ import { display } from '../display.js';
 import { BG, renderElements } from '../ui/render.js';
 import { buildStimulus, buildMask } from '../logic/layout.js';
 import { pixelsPerCycle } from '../logic/gabor.js';
-import { contrastInGreyLevels } from '../logic/dither.js';
+import { contrastInGrayLevels } from '../logic/dither.js';
 
 export const ARRANGEMENTS = [
   { value: 'alone', label: 'Target alone' },
@@ -15,7 +15,7 @@ export const ARRANGEMENTS = [
 
 // What can arrive after the target (the backward mask).
 export const FOLLOWERS = [
-  { value: 'flankers', label: 'Two late neighbours' },
+  { value: 'flankers', label: 'Two late neighbors' },
   { value: 'crowd', label: 'Crowd around the middle' },
 ];
 
@@ -80,11 +80,11 @@ export function gaborPanel(state) {
     fill(stage, canvas);
 
     const cycle = pixelsPerCycle(g.sfCpd, ppd);
-    const levels = contrastInGreyLevels(g.contrast, BG);
+    const levels = contrastInGrayLevels(g.contrast, BG);
     const rows = [
       ['One cycle', `${fmt(cycle, 1)} screen pixels${cycle < 6 ? ' (too few for a clean pattern on this screen)' : ''}`],
-      ['Patch width', `${fmt((2 * CONFIG.gabor.cutoffSigmas * CONFIG.gabor.sigmaWavelengths) / g.sfCpd, 2)}° drawn (4 stripe-widths), fading from the centre`],
-      ['Target peak', `${pct(g.contrast)} contrast = ${fmt(levels, 2)} grey levels above the background`],
+      ['Patch width', `${fmt((2 * CONFIG.gabor.cutoffSigmas * CONFIG.gabor.sigmaWavelengths) / g.sfCpd, 2)}° drawn (4 stripe-widths), fading from the center`],
+      ['Target peak', `${pct(g.contrast)} contrast = ${fmt(levels, 2)} gray levels above the background`],
       ['Picture', `${canvas.width} × ${canvas.height} screen pixels`],
     ];
     if (spec.after) rows.splice(2, 1, ['What follows', `${pct(spec.after === 'crowd' ? CONFIG.crowding.contrast : CONFIG.mask.contrast)} contrast, nothing at the target position`]);
@@ -105,7 +105,7 @@ export function gaborPanel(state) {
       h('li', null, 'At 1% to 2% with dithering on: a very faint, slightly grainy patch, at the edge of visibility from 40 cm.'),
       h('li', null, 'At 1% with dithering off: the patch should vanish or turn into flat blotches. That is why dithering is needed.'),
       h('li', null, 'Flankers sit in line with the target\'s stripes, above and below for vertical stripes.'),
-      h('li', null, 'What follows the target never covers the middle: two late neighbours, or a crowd around the empty middle whose patches shift a little sideways each time it is drawn.'),
+      h('li', null, 'What follows the target never covers the middle: two late neighbors, or a crowd around the empty middle whose patches shift a little sideways each time it is drawn.'),
     ),
   );
 }

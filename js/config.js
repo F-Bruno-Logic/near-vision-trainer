@@ -28,12 +28,12 @@ export const CONFIG = {
   },
 
   display: {
-    // ASSUMPTION (display.backgroundCode): exact linear mid-grey falls between two 8-bit
+    // ASSUMPTION (display.backgroundCode): exact linear mid-gray falls between two 8-bit
     // levels (187.5). Level 188 (50.3% linear) is used so the background is perfectly flat
     // and needs no dither noise. All contrast is computed relative to this level.
     backgroundCode: 188,
     // ASSUMPTION (display.dither): spatial white-noise dither, one fixed pattern per
-    // stimulus, choosing between the two nearest grey levels so the mean is correct in
+    // stimulus, choosing between the two nearest gray levels so the mean is correct in
     // linear light. Temporal (per-frame) dither is not used.
     dither: true,
     // Refresh-rate measurement.
@@ -54,7 +54,7 @@ export const CONFIG = {
     // wavelength. In this project's formula, exp(-r^2 / (2 sigma^2)), that is
     // sigma = wavelength / sqrt(2), about 0.71 wavelengths.
     sigmaWavelengths: Math.SQRT1_2,
-    // ASSUMPTION (gabor.phaseDeg): cosine phase, bright bar at the centre.
+    // ASSUMPTION (gabor.phaseDeg): cosine phase, bright bar at the center.
     phaseDeg: 0,
     // ORIGINAL: the patch ended 2 wavelengths from its middle (2 * sqrt(2) sigma), where
     // the envelope is down to 1.8%. ASSUMPTION (gabor.cutoffShape): a round edge; the
@@ -72,7 +72,7 @@ export const CONFIG = {
     contrast: 0.6,
     // 2012 lab values, and 1.5 from the 2014 laboratory study; the app's own distances
     // were never published (the 2014 paper gives 0 to 4 for its training).
-    // ORIGINAL: a second layout, a cross of four neighbours: two in line with the
+    // ORIGINAL: a second layout, a cross of four neighbors: two in line with the
     // stripes and two side by side. ASSUMPTION (flankers.crossDistance): all four sit
     // at the same distance.
     distancesWavelengths: [1.5, 2, 3, 4],
@@ -84,11 +84,21 @@ export const CONFIG = {
     maxFlankers: 11,
     // ASSUMPTION (crowding.contrast): same contrast as the lateral-masking flankers.
     contrast: 0.6,
-    // ASSUMPTION (crowding.spacingWavelengths): centre-to-centre grid spacing. At 3
+    // ASSUMPTION (crowding.spacingWavelengths): center-to-center grid spacing. At 3
     // wavelengths the patches merge into one large grating, so 4 is used.
     spacingWavelengths: 4,
     // ORIGINAL: a square grid of patches with the middle left empty (3 by 3 gives 8),
-    // shown after the target and never with it.
+    // shown after the target and never with it. There is one picture after the target
+    // and no more. In two of the original's three crowd kinds that picture also held
+    // the pair of late neighbors, drawn over the crowd.
+    // ASSUMPTION (crowding.pairClearanceWavelengths): the original took the pair's
+    // place and the crowd's spacing from its server. Here the pair sits at the
+    // session's neighbor distance, and a crowd patch whose middle would be closer
+    // to one of the pair than this is left out, so that two patches never smear into
+    // one. The pair is not shifted from trial to trial. At 2 the pair still ran into
+    // the crowd patch behind it as one long streak; at 3 the two crowd places in line
+    // with the stripes always give way to the pair.
+    pairClearanceWavelengths: 3,
     // ASSUMPTION (crowding.arrangement): for other counts the grid is filled in this
     // order: the four nearest places, the four diagonals, then the next ring out along
     // the two axes. The grid is turned with the stripes.
@@ -132,7 +142,7 @@ export const CONFIG = {
     // Size steps of 0.05 logMAR; a stroke is never narrower than one device pixel.
     logMarStep: 0.05,
     minStrokePx: 1,
-    // ASSUMPTION (optotype.polarity): dark letter on the mid-grey background.
+    // ASSUMPTION (optotype.polarity): dark letter on the mid-gray background.
     polarity: 'dark',
     // ASSUMPTION (optotype.contrastDefinition): Weber contrast, (background - letter) /
     // background. 100% is a black letter.
@@ -181,8 +191,8 @@ export const CONFIG = {
     fixationMs: 500,
     // ORIGINAL: a ring marks the middle and is gone before the flash; its diameter was
     // 0.26 inch, which is 0.95 degrees at 40 cm.
-    // ASSUMPTION (trial.fixationRing.thicknessDeg, greyCode): a thin dark line.
-    fixationRing: { diameterDeg: 0.95, thicknessDeg: 0.05, greyCode: 40 },
+    // ASSUMPTION (trial.fixationRing.thicknessDeg, grayCode): a thin dark line.
+    fixationRing: { diameterDeg: 0.95, thicknessDeg: 0.05, grayCode: 40 },
     feedbackMs: 300,
     gapAfterMs: 250,
     feedbackMarkDeg: 0.5,
@@ -281,7 +291,7 @@ export const CONFIG = {
         { ms: 34, gap: 'wide' },
       ],
       // A ring marks the middle until the user taps the screen; then this much plain
-      // grey; then the flash.
+      // gray; then the flash.
       preBlankMs: 300,
       // How each flash is called up.
       //   'tap'   PUBLISHED: the ring waits until the user taps the screen.
@@ -345,7 +355,7 @@ export const CONFIG = {
     //   response     'direction' (four arrows), 'yesno' or 'interval' (first or second)
     //   arrangement  gabor only: what is shown with the target: 'alone' or 'flanked'
     //   after        gabor only: what arrives after the target (the backward mask):
-    //                null, 'flankers' or 'crowd'
+    //                null, 'flankers', 'cross', 'crowd' or 'crowd-pair'
     //   crowded      letter only: surrounded by four other letters
     // The three exercises with something after the target follow the original app.
     // They have new ids, so results from the earlier "cover" versions stay apart.
@@ -355,7 +365,7 @@ export const CONFIG = {
       { id: 'gabor-interval', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'alone', after: null, trials: 25 },
       { id: 'gabor-flanked', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', after: null, trials: 25 },
       { id: 'e-contrast', kind: 'letter', adapts: 'contrast', response: 'direction', crowded: false, trials: 20 },
-      { id: 'gabor-then-crowd', kind: 'gabor', adapts: 'contrast', response: 'yesno', arrangement: 'alone', after: 'crowd', trials: 25 },
+      { id: 'gabor-then-crowd', kind: 'gabor', adapts: 'contrast', response: 'yesno', arrangement: 'alone', after: 'crowd-pair', trials: 25 },
       { id: 'gabor-then-flankers', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'alone', after: 'flankers', trials: 25 },
       { id: 'gabor-flanked-then-flankers', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', after: 'flankers', trials: 25 },
       { id: 'e-crowded', kind: 'letter', adapts: 'size', response: 'direction', crowded: true, trials: 20 },
@@ -365,8 +375,12 @@ export const CONFIG = {
     // 'stronger', which needs two flashes.
     //   task 'stronger'  a patch shows in both flashes and is stronger in one; the
     //                    level is the difference the user can just tell
-    // Not built: one further combination the original listed (crowd and late
-    // neighbours together), for which too little is known.
+    //   after 'crowd-pair'  the crowd with the pair of late neighbors in the same picture
+    // The three crowd kinds, as the original's program told them apart:
+    //   then-crowd               target alone, then crowd and late pair
+    //   flanked-then-crowd       target between neighbors, then crowd and late pair
+    //   flanked-then-crowd-only  target between neighbors, then the crowd alone (the
+    //                            eleventh kind, added in version 0.6.0)
     types: {
       alone: { arrangement: 'alone', after: null },
       stronger: { arrangement: 'alone', after: null, task: 'stronger', responses: ['interval'] },
@@ -376,8 +390,9 @@ export const CONFIG = {
       'then-cross': { arrangement: 'alone', after: 'cross' },
       'flanked-then-flankers': { arrangement: 'flanked', after: 'flankers' },
       'cross-then-cross': { arrangement: 'cross', after: 'cross' },
-      'then-crowd': { arrangement: 'alone', after: 'crowd' },
-      'flanked-then-crowd': { arrangement: 'flanked', after: 'crowd' },
+      'then-crowd': { arrangement: 'alone', after: 'crowd-pair' },
+      'flanked-then-crowd': { arrangement: 'flanked', after: 'crowd-pair' },
+      'flanked-then-crowd-only': { arrangement: 'flanked', after: 'crowd' },
     },
     // How many trials one exercise gets when it is tried on its own.
     singleTrials: 25,
@@ -410,7 +425,7 @@ export const CONFIG = {
     // ORIGINAL: a ring, then a blank of a fixed length plus a random extra, then the
     // flash. ASSUMPTION (training.fixationMs): how long the ring shows.
     fixationMs: 400,
-    // PUBLISHED: 300 ms of plain grey before the flash. Given for the original's own
+    // PUBLISHED: 300 ms of plain gray before the flash. Given for the original's own
     // letter test on phones (2015) and for the 2014 laboratory test.
     preStimulusBlankMs: 300,
     // The random extra added to that blank, drawn afresh for every trial.
@@ -418,7 +433,7 @@ export const CONFIG = {
     // ASSUMPTION (training.preStimulusWaitMs): its spread. Any length from the first
     // value to the second is equally likely.
     preStimulusWaitMs: [250, 750],
-    // PUBLISHED (2014 laboratory test, read through a summary): 800 ms of plain grey
+    // PUBLISHED (2014 laboratory test, read through a summary): 800 ms of plain gray
     // between the two flashes of a first-or-second trial. The 2012 study used 500 ms.
     intervalGapMs: 800,
 
@@ -480,7 +495,7 @@ export const CONFIG = {
     marks: {
       marginDeg: 0.6,
       armDeg: 0.35,
-      greyCode: 110,
+      grayCode: 110,
     },
     // A level counts as "at the limit" when this many trials in a row sat there.
     limitRunTrials: 5,
@@ -491,7 +506,7 @@ export const CONFIG = {
   // session a calendar day, three a week advised; at least 25 sessions, ending when
   // results level off (25 to 65 in the study); stripe direction changes every 2
   // sessions; one setting changes at a time, from the last session's results; two short
-  // sessions a month afterwards.
+  // sessions a month afterward.
   // ORIGINAL (the original app's program): up to 8 rounds a session; one way of
   // answering per session; five levels in this order; a pace setting of five steps
   // that changes only the pause before each trial, one step at a time; a pause after
@@ -536,7 +551,7 @@ export const CONFIG = {
       },
       {
         id: 'crowding', name: 'Crowding', sessions: 6,
-        rounds: ['alone', 'then-crowd', 'flanked', 'flanked-then-crowd', 'alone', 'then-crowd', 'cross', 'flanked-then-crowd'],
+        rounds: ['alone', 'then-crowd', 'flanked', 'flanked-then-crowd-only', 'alone', 'then-crowd', 'cross', 'flanked-then-crowd'],
         ladders: [
           { key: 'crowdCount', steps: [4, 6, 8, 11] },
           { key: 'flankerDistanceWavelengths', steps: [4, 3, 2] },
@@ -549,7 +564,7 @@ export const CONFIG = {
       },
       {
         id: 'consolidation', name: 'Consolidation', sessions: null,
-        rounds: ['alone', 'flanked', 'then-flankers', 'then-crowd', 'cross', 'flanked-then-flankers', 'stronger', 'flanked-then-crowd'],
+        rounds: ['alone', 'flanked', 'then-flankers', 'flanked-then-crowd-only', 'cross', 'flanked-then-flankers', 'stronger', 'flanked-then-crowd'],
         ladders: [
           { key: 'sfCpd', steps: [2, 3, 4, 6, 8] },
           { key: 'targetMs', steps: [116, 68, 34] },
@@ -612,7 +627,7 @@ export const CONFIG = {
     // the level last reached in the same kind of round, instead of from the top.
     kindCarryOverEasierLog: 0.1,
 
-    // ASSUMPTION (program.plateau): results have levelled off when, over this many
+    // ASSUMPTION (program.plateau): results have leveled off when, over this many
     // sessions, no setting moved harder and the session level of the later half is
     // less than minGainLog better than that of the earlier half.
     plateau: { sessions: 6, minGainLog: 0.05 },
@@ -626,6 +641,94 @@ export const CONFIG = {
     // ASSUMPTION (program.maintenance.*): half a session, no sooner than two weeks
     // after the last one, with the first four rounds of the last level.
     maintenance: { minDaysBetween: 14, rounds: 4, trials: 104 },
+  },
+
+  // The questions asked once, before the first session.
+  // ORIGINAL: what the user wants to work on (four choices, any number), their glasses
+  // (five choices), their year of birth, and whether a condition affects their sight.
+  // The age chose where the first evaluation started.
+  setup: {
+    // ASSUMPTION (setup.goals): the four aims, in this project's own words. They are
+    // kept with the user's records and change nothing in the program.
+    goals: [
+      { id: 'small-print', label: 'Read small print' },
+      { id: 'speed', label: 'Read and spot things faster' },
+      { id: 'keep-track', label: 'Keep track of my near vision over the years' },
+      { id: 'comfort', label: 'Read with less strain' },
+    ],
+    // ASSUMPTION (setup.youngestAge, setup.oldestAge): the years of birth on offer.
+    youngestAge: 12,
+    oldestAge: 100,
+    // ASSUMPTION (setup.firstSizeByAge): where the size test of the very first
+    // evaluation starts. Below the first age it starts at the first size, and so on;
+    // from the last age up, and when no year was given, it starts at
+    // evaluation.acuity.startLogMar. The test finds the same result from any start;
+    // a nearer start only saves a few letters.
+    firstSizeByAge: [
+      { underAge: 40, startLogMar: 0.5 },
+      { underAge: 50, startLogMar: 0.7 },
+    ],
+  },
+
+  // The figures of the Progress screen. ORIGINAL: five measures, each with its first and
+  // latest value and the change in percent (processing speed from the training sessions;
+  // comfortable reading size and smallest font size in points; a contrast sensitivity
+  // index whose top is 100; reaction time), a reading bar from 0 to 120 in five bands,
+  // and an age figure. The original's server worked them out; its formulas are lost.
+  measures: {
+    // PUBLISHED (the M notation of print sizes): 1 M is print with an x-height of
+    // 1.454 mm, about the size of 8-point newsprint, and is the smallest print read at
+    // 1 m by an eye of logMAR 0. So the smallest print read at a distance is
+    //   points = pointsPerM x distance in meters x 10^logMAR.
+    // At the smallest letter of the original's own test (logMAR -0.18 at 40 cm) this
+    // gives 2.1 points, the very figure the original gave as the smallest a screen can
+    // show. So this is very likely the conversion the original used.
+    pointsPerM: 8,
+    // ASSUMPTION (measures.comfortReserve): comfortable print is this many times the
+    // smallest readable print. Reading research uses a reserve of about 2 to 1 for
+    // fluent reading (Whittaker and Lovie-Kitchin, 1993).
+    comfortReserve: 2,
+    // ASSUMPTION (measures.contrastIndexTopLog): the index is 100 at this log contrast
+    // sensitivity (2.0: a letter told at 1% contrast), 0 at none, and in proportion
+    // between. Never above 100.
+    contrastIndexTopLog: 2,
+    // ASSUMPTION (measures.speed.*): processing speed is 1 / (the session's contrast
+    // level x its flash length): how little of a flash was enough. The mean of the
+    // first `sessions` sessions is called 100 and the mean of the latest `sessions` is
+    // set against it. ORIGINAL: shown from the third session.
+    speed: { sessions: 3 },
+    // ORIGINAL: a bar from 0 to 120 in five bands with these upper limits.
+    // ASSUMPTION (measures.reading.atLogMarZero, perLogMar): the score is
+    //   atLogMarZero - perLogMar x logMAR of the smallest readable size,
+    // kept within 0 and max. So logMAR 0.3 (8-point newsprint just readable with a
+    // little in hand) scores 62, and logMAR 0.64 and worse falls in the lowest band.
+    // ASSUMPTION (measures.reading.bands[].label): what each band means, in print
+    // sizes, in this project's own words.
+    reading: {
+      max: 120,
+      atLogMarZero: 100,
+      perLogMar: 125,
+      bands: [
+        { upTo: 20, label: 'Large print only' },
+        { upTo: 60, label: 'Newsprint at the limit' },
+        { upTo: 82, label: 'Newsprint readable, not yet comfortable' },
+        { upTo: 105, label: 'Newsprint comfortable' },
+        { upTo: 120, label: 'Fine print comfortable' },
+      ],
+    },
+    // PUBLISHED (Journal of Vision 2015, 15(8):23, by the research group behind the
+    // original): in its letter test at 40 cm, about 0.02 logMAR, one chart letter, is
+    // lost with each year of age from 30 on.
+    // ASSUMPTION (measures.visionAge.anchorLogMar): the age figure needs a starting
+    // point as well, which the paper's text does not give. logMAR 0.0, the standard
+    // "normal" size, is taken for age 30. The figure is an estimate from an average
+    // over many people, on a test that is not the paper's, and is labeled so.
+    // ASSUMPTION (measures.visionAge.maxAge): the figure stops here.
+    visionAge: { perYearLogMar: 0.02, anchorAge: 30, anchorLogMar: 0, maxAge: 80 },
+    // ASSUMPTION (measures.weeksShown): how many weeks the sessions-per-week chart holds.
+    // ASSUMPTION (measures.weekStartsOn): 0 = weeks run Sunday to Saturday.
+    weeksShown: 12,
+    weekStartsOn: 0,
   },
 
   // Reminders: a calendar file the user adds to their own calendar. Nothing is sent.

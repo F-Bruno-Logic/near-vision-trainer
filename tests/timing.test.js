@@ -132,7 +132,7 @@ test('analysis: a clean run matches the request', () => {
   const p = 1000 / 60;
   const s = t.buildSchedule([{ name: 'target', frames: 2 }, { name: 'gap', frames: 5 }, { name: 'mask', frames: 2 }]);
   const marks = [{ index: 0, t: 0 }, { index: 1, t: 2 * p }, { index: 2, t: 7 * p }, { index: 3, t: 9 * p }];
-  const rows = t.analyseRun(s, marks, p);
+  const rows = t.analyzeRun(s, marks, p);
   assert.deepEqual(rows.map((r) => r.actualFrames), [2, 5, 2]);
   assert.ok(rows.every((r) => r.ok));
 });
@@ -141,7 +141,7 @@ test('analysis: a dropped frame during the target shows up as an extra frame', (
   const p = 1000 / 60;
   const s = t.buildSchedule([{ name: 'target', frames: 2 }, { name: 'gap', frames: 5 }]);
   const marks = [{ index: 0, t: 0 }, { index: 1, t: 3 * p }, { index: 2, t: 7 * p }];
-  const rows = t.analyseRun(s, marks, p);
+  const rows = t.analyzeRun(s, marks, p);
   assert.equal(rows[0].actualFrames, 3);
   assert.equal(rows[0].ok, false);
   assert.equal(rows[1].actualFrames, 4);
@@ -151,7 +151,7 @@ test('analysis: a phase that was never drawn reports zero frames', () => {
   const p = 1000 / 60;
   const s = t.buildSchedule([{ name: 'a', frames: 2 }, { name: 'b', frames: 2 }, { name: 'c', frames: 2 }]);
   const marks = [{ index: 0, t: 0 }, { index: 2, t: 4 * p }, { index: 3, t: 6 * p }];
-  const rows = t.analyseRun(s, marks, p);
+  const rows = t.analyzeRun(s, marks, p);
   assert.deepEqual(rows.map((r) => r.actualFrames), [4, 0, 2]);
 });
 

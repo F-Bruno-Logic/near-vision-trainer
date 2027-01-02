@@ -25,7 +25,8 @@ function rule(cfg, demo) {
 }
 
 // Staircase options for the size test. Index = logMAR / 0.05.
-export function sizeStaircaseOptions(cfg, ppd, { demo = false } = {}) {
+// startLogMar, when given, replaces the usual starting size (see setup.firstSizeByAge).
+export function sizeStaircaseOptions(cfg, ppd, { demo = false, startLogMar = null } = {}) {
   const t = cfg.evaluation.acuity;
   const unit = cfg.optotype.logMarStep;
   const minLogMar = minLogMarForDisplay(ppd, unit, cfg.optotype.minStrokePx);
@@ -35,7 +36,7 @@ export function sizeStaircaseOptions(cfg, ppd, { demo = false } = {}) {
     unit,
     minIndex: idx(minLogMar, unit),
     maxIndex: idx(maxLogMar, unit),
-    startIndex: idx(Math.min(maxLogMar, Math.max(minLogMar, t.startLogMar)), unit),
+    startIndex: idx(Math.min(maxLogMar, Math.max(minLogMar, startLogMar === null ? t.startLogMar : startLogMar)), unit),
     bigSteps: idx(t.bigStepLogMar, unit),
     smallSteps: idx(t.smallStepLogMar, unit),
   };
@@ -101,7 +102,7 @@ export function median(values) {
 }
 
 // trials: [{ correct, rtMs, timedOut }]. Only right answers inside the valid window count.
-export function summariseReaction(trials, cfg) {
+export function summarizeReaction(trials, cfg) {
   const r = cfg.evaluation.reaction;
   const valid = trials
     .filter((t) => t.correct && !t.timedOut && t.rtMs >= r.minValidMs && t.rtMs <= r.timeoutMs)

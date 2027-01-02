@@ -28,7 +28,7 @@ export function clear(el) {
   return el;
 }
 
-// A labelled drop-down. options: [{ value, label }]. onChange receives the chosen value
+// A labeled drop-down. options: [{ value, label }]. onChange receives the chosen value
 // in its original type.
 export function selectField(label, options, current, onChange) {
   const select = h('select', {

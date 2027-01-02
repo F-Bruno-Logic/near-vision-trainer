@@ -7,7 +7,7 @@
 //   plan         the settings that stay fixed for the session
 //   side         where the answer buttons sit
 //   save         keep the finished session (false for a try-out)
-//   practiseAll  practice before every round, not only before new ones
+//   practiceAll  practice before every round, not only before new ones
 //   program      for 'program' and 'maintenance': what logic/program.js worked out
 //   bonus        for the program: this session earns the bonus for training on schedule
 
@@ -28,6 +28,7 @@ import {
 } from '../logic/session.js';
 import { programRecord, roundScore, programHistory, maintenanceHistory } from '../logic/program.js';
 import { exerciseText } from './train-text.js';
+import { isCrowd } from '../logic/layout.js';
 
 const DIRECTIONS = CONFIG.optotype.directions;
 const MAX_REDONE = 5;
@@ -87,7 +88,7 @@ function blockBuilder(exercise, plan, ppd, hz) {
   // The pictures that do not depend on the target's contrast are made once per round.
   // The crowd is the exception: its patches are shifted afresh for every trial.
   const surround = gaborPicture({ ...base, targetContrast: 0, targetPresent: false }, ppd);
-  const fixedMask = exercise.after && exercise.after !== 'crowd' ? maskPicture(base, ppd) : null;
+  const fixedMask = exercise.after && !isCrowd(exercise.after) ? maskPicture(base, ppd) : null;
   const withTarget = new Map();
   const targetPicture = (value) => {
     const key = value.toFixed(4);
@@ -100,7 +101,7 @@ function blockBuilder(exercise, plan, ppd, hz) {
 
   return {
     trialSpec(trial, value, timings = plan) {
-      const mask = exercise.after === 'crowd' ? maskPicture(base, ppd) : fixedMask;
+      const mask = isCrowd(exercise.after) ? maskPicture(base, ppd) : fixedMask;
       const phases = trialPhases(CONFIG, exercise, timings, hz, trial).map((ph) => ({
         ...ph,
         picture: ph.show === 'fixation' ? 'fixation'
@@ -173,7 +174,7 @@ export async function runSession(def, { paused = null, holder = {} } = {}) {
   const word = roundWord(def);
   const saved = await store.listSessions();
   const earlier = def.save ? saved : [];
-  let practised = (await loadPrefs()).practised || [];
+  let practiced = (await loadPrefs()).practiced || [];
   const startedAt = paused ? paused.startedAt : new Date().toISOString();
   const blocks = paused ? [...paused.blocks] : [];
   if (!paused && def.save) await store.clearSessionInProgress();
@@ -222,13 +223,13 @@ export async function runSession(def, { paused = null, holder = {} } = {}) {
     return { right, of: list.length };
   }
 
-  async function runBlock(exercise, k, previous, practise) {
+  async function runBlock(exercise, k, previous, practice) {
     const text = exerciseText(exercise.id);
     const builder = blockBuilder(exercise, plan, ppd, hz);
     const label = `${word} ${k + 1} of ${exercises.length}`;
     const title = `${label}: ${text.title}`;
     stage.setProgress(label);
-    if (practise) {
+    if (practice) {
       const rounds = CONFIG.training.practice.maxRounds;
       let score = null;
       for (let round = 1; round <= rounds; round++) {
@@ -243,9 +244,9 @@ export async function runSession(def, { paused = null, holder = {} } = {}) {
         score = await runPractice(exercise, builder, label);
         if (practicePassed(CONFIG, score.right)) break;
       }
-      if (!practised.includes(exercise.id)) {
-        practised = [...practised, exercise.id];
-        await savePrefs({ practised });
+      if (!practiced.includes(exercise.id)) {
+        practiced = [...practiced, exercise.id];
+        await savePrefs({ practiced });
       }
       stage.setProgress(label);
       await stage.showCard({
@@ -308,8 +309,8 @@ export async function runSession(def, { paused = null, holder = {} } = {}) {
         const kind = findKindCarryOver([...programHistory(earlier), ...maintenanceHistory(earlier)], exercise);
         if (kind !== null) previous = kind + CONFIG.program.kindCarryOverEasierLog;
       }
-      const practise = Boolean(def.practiseAll) || needsPractice(exercise.id, saved, practised);
-      const block = await runBlock(exercise, k, previous, practise);
+      const practice = Boolean(def.practiceAll) || needsPractice(exercise.id, saved, practiced);
+      const block = await runBlock(exercise, k, previous, practice);
       blocks.push(block);
       if (def.save && k + 1 < exercises.length) {
         await store.setSessionInProgress({ format: PAUSED_FORMAT, def, startedAt, blocks, savedAt: new Date().toISOString() });

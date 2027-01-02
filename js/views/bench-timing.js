@@ -6,7 +6,7 @@ import { display } from '../display.js';
 import { renderElements } from '../ui/render.js';
 import { createFlashStage, fixationPicture } from '../ui/flash.js';
 import { buildStimulus, buildMask } from '../logic/layout.js';
-import { msToFrames, maskGapFrames, maskDelayAllowed, framesToMs, buildSchedule, analyseRun, countLongFrames } from '../logic/timing.js';
+import { msToFrames, maskGapFrames, maskDelayAllowed, framesToMs, buildSchedule, analyzeRun, countLongFrames } from '../logic/timing.js';
 import { specFrom, ARRANGEMENTS, FOLLOWERS } from './bench-gabor.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -85,7 +85,7 @@ export function timingPanel(state) {
       for (let n = 0; n < t.repeats; n++) {
         const { marks, stamps } = await stage.run(schedule, pictures, periodMs);
         runs.push({
-          rows: analyseRun(schedule, marks, periodMs).filter((_, i) => phases[i].report),
+          rows: analyzeRun(schedule, marks, periodMs).filter((_, i) => phases[i].report),
           longFrames: countLongFrames(stamps, periodMs),
         });
         await sleep(CONFIG.bench.interRunMs);

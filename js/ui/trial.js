@@ -38,8 +38,8 @@ const KEYS = {
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
 // side: where the answer buttons sit: 'around' the stimulus, at the screen 'edges'
-// (up top centre, down bottom centre, left and right in the bottom corners), or
-// together at the bottom 'left', 'centre' or 'right'.
+// (up top center, down bottom center, left and right in the bottom corners), or
+// together at the bottom 'left', 'center' or 'right'.
 // around: optional changes to CONFIG.trial.answersAround for this stage, for a test
 // whose picture is larger than usual.
 // pausable: show a Pause button beside Stop (training sessions).
@@ -81,14 +81,14 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
   let sideUsed = side;
 
   // Put the buttons where asked. 'around' needs room on every side of the stimulus;
-  // on a screen too small for it the buttons go to the bottom centre instead.
+  // on a screen too small for it the buttons go to the bottom center instead.
   function placeButtons(rect) {
     sideUsed = side;
     if (side === 'around') {
       const place = placeAround({ ...CONFIG.trial.answersAround, ...(around || {}) }, {
         widthPx: rect.width, heightPx: rect.height, cssPixelsPerDegree: ppd / dpr(),
       });
-      if (!place.fits) sideUsed = 'centre';
+      if (!place.fits) sideUsed = 'center';
       overlay.style.setProperty('--arrow-edge', `${place.arrowEdgePx}px`);
       overlay.style.setProperty('--choice-edge', `${place.choiceEdgePx}px`);
     }
@@ -133,7 +133,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
     const cx = Math.round(w / 2);
     const cy = Math.round(hgt / 2);
     const half = Math.round(Math.min(boxHalfPx, w / 2 - thick - 2, hgt / 2 - thick - 2));
-    ctx.fillStyle = `rgb(${m.greyCode}, ${m.greyCode}, ${m.greyCode})`;
+    ctx.fillStyle = `rgb(${m.grayCode}, ${m.grayCode}, ${m.grayCode})`;
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
         const x = cx + sx * half;
@@ -151,7 +151,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
     }
   }
 
-  // A tick for right, a cross for wrong, drawn where the stimulus was.
+  // A check mark for right, an X for wrong, drawn where the stimulus was.
   function drawMark(kind) {
     const size = CONFIG.trial.feedbackMarkDeg * ppd;
     const cx = w / 2;

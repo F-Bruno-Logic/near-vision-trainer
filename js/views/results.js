@@ -9,7 +9,7 @@ import { findBaseline, compareToBaseline } from '../logic/evaluation.js';
 import { crowdingTable, firstTest } from '../logic/crowdtest.js';
 import { exerciseTitle, describePlan } from './train-text.js';
 import { describeChange } from '../logic/program.js';
-import { answerLayoutLabel } from '../ui/prep.js';
+import { answerLayoutLabel, answerLayoutValue } from '../ui/prep.js';
 
 export function formatDate(iso) {
   const d = new Date(iso);
@@ -97,7 +97,7 @@ function changeLine(text, better) {
 }
 
 // Records made before version 0.3.1 have no layout: the buttons were at the bottom.
-const layoutOf = (record) => record.answerLayout || 'centre';
+const layoutOf = (record) => answerLayoutValue(record.answerLayout) || 'center';
 const sameLayout = (a, b) => layoutOf(a) === layoutOf(b);
 
 function changes(record, baseline) {
@@ -168,7 +168,7 @@ function waitLine(record) {
   if (!t || !Array.isArray(t.preStimulusWaitMs)) return null;
   const [min, max] = t.preStimulusWaitMs;
   return h('p', { class: 'note' },
-    `Before each flash: ${t.preStimulusBlankMs} ms of plain grey plus a random wait of ${min} to ${max} ms. `
+    `Before each flash: ${t.preStimulusBlankMs} ms of plain gray plus a random wait of ${min} to ${max} ms. `
     + `Between the two flashes of a First or Second trial: ${t.intervalGapMs} ms.`);
 }
 

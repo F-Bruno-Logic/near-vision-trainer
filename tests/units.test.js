@@ -9,7 +9,7 @@ test('at 40 cm, 1 mm is 8.594 arcminutes (the brief\'s figure)', () => {
   near(u.mmPerDeg(400), 6.9813, 0.0001);
 });
 
-test('ppi and pixels per millimetre convert both ways', () => {
+test('ppi and pixels per millimeter convert both ways', () => {
   near(u.pxPerMmFromPpi(264), 10.3937, 0.0001);
   near(u.ppiFromPxPerMm(u.pxPerMmFromPpi(260)), 260, 1e-9);
 });

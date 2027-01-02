@@ -12,6 +12,8 @@ import {
 import { RESPONSE_LABELS } from './train-text.js';
 import { runSession, pausedSession, points } from './run-session.js';
 import { sessionSummary, formatDate, formatDay, scoreBar } from './results.js';
+import { flow } from '../ui/flow.js';
+import { localDay } from '../logic/program.js';
 
 const inProgram = (paused) => paused && (paused.def.mode === 'program' || paused.def.mode === 'maintenance');
 
@@ -19,7 +21,7 @@ export function trainView() {
   const box = h('div', { class: 'train' });
   const holder = { stage: null };
   let side = 'around';
-  let practiseAll = false;
+  let practiceAll = false;
   let paceId = null;
 
   async function read() {
@@ -44,7 +46,7 @@ export function trainView() {
     side = answerLayoutFrom(prefs);
     if (!prefs.setup) {
       fill(box,
-        h('p', null, 'Before the first session, two short questions set the program up.'),
+        h('p', null, 'Before the first session, four short questions set the program up.'),
         h('div', { class: 'row' }, h('a', { class: 'btn primary big', href: '#/setup' }, 'Set up the program')),
       );
       return;
@@ -82,6 +84,13 @@ export function trainView() {
         def.change ? h('p', { class: 'note' }, describeChange(def.change)) : null,
       ];
 
+    // ORIGINAL: a session began with the evaluation tests when they were due. Here the
+    // evaluation comes first, on its own screen, and can be put off for the day.
+    const today = localDay(new Date());
+    const skipped = prefs.evaluationSkipped && prefs.evaluationSkipped.day === today;
+    const evaluationFirst = allowed && !mine && !skipped
+      && (status.evaluation.kind === 'baseline' || status.evaluation.kind === 'due');
+
     let wait = null;
     if (!allowed && !mine) {
       wait = complete && !status.maintenance.due
@@ -103,7 +112,7 @@ export function trainView() {
       paused && !mine ? h('p', { class: 'note' }, 'A free practice session is paused. Starting a session here throws it away.') : null,
 
       status.plateau ? h('div', { class: 'paused' },
-        h('p', null, `Your results have levelled off over the last ${CONFIG.program.plateau.sessions} sessions, which is where the program is meant to end. You can finish now, or carry on.`),
+        h('p', null, `Your results have leveled off over the last ${CONFIG.program.plateau.sessions} sessions, which is where the program is meant to end. You can finish now, or carry on.`),
         h('div', { class: 'row' }, button('Finish the program', async () => {
           if (!window.confirm('Finish the program now? After this only the short upkeep sessions are offered.')) return;
           await savePrefs({ programFinished: { at: new Date().toISOString(), why: 'plateau' } });
@@ -114,14 +123,34 @@ export function trainView() {
       wait ? h('p', { class: 'warn' }, wait) : null,
       wait ? h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/practice' }, 'Free practice'), h('a', { class: 'btn', href: '#/progress' }, 'Progress')) : null,
 
-      wait ? null : [
+      evaluationFirst ? h('div', { class: 'paused' },
+        h('h2', null, 'First today: a vision evaluation'),
+        h('p', null, status.evaluation.kind === 'baseline'
+          ? 'Before your first session, a vision evaluation sets your baseline. Every later evaluation is compared with it.'
+          : `You have done ${status.evaluation.sessionsSince} sessions since your last vision evaluation, so today starts with one. It shows the trend against your baseline.`),
+        h('p', { class: 'note' }, 'Three short tests with the letter E, about 6 to 8 minutes. Your session follows it.'),
+        h('div', { class: 'row' },
+          button('Start the evaluation', () => {
+            flow.afterEvaluation = 'train';
+            window.location.hash = '#/evaluate';
+          }, 'primary big'),
+          button('Skip it today', async () => {
+            await savePrefs({ evaluationSkipped: { day: today } });
+            showIntro();
+          }),
+        ),
+        status.evaluation.kind === 'baseline'
+          ? h('p', { class: 'note' }, 'Without a baseline the Progress screen has nothing to compare later results with, so it is best not skipped.') : null,
+      ) : null,
+
+      wait || evaluationFirst ? null : [
         checklist(prefs.setup.glasses),
 
         h('h2', null, 'Options'),
         h('div', { class: 'controls' },
           selectField('Pace (pause before each trial)', choices.map((c) => ({ value: c.id, label: c.label })), paceId, (v) => { paceId = v; }),
           answerSideField(side, (v) => { side = v; }),
-          checkField('Practice before every round', practiseAll, (v) => { practiseAll = v; }),
+          checkField('Practice before every round', practiceAll, (v) => { practiceAll = v; }),
         ),
         h('p', { class: 'note' }, 'The pace can move one step between sessions. A kind of round you have not done before starts with four easy practice trials that do not count.'),
         soundTest(),
@@ -148,7 +177,7 @@ export function trainView() {
         plan: program.plan,
         side,
         save: true,
-        practiseAll,
+        practiceAll,
         program,
         bonus: program.mode === 'program' && bonusDue(CONFIG, programHistory(sessions), new Date()),
       };
@@ -176,7 +205,7 @@ export function trainView() {
       status.state === 'complete' && record.mode === 'program'
         ? h('p', { class: 'good-text' }, 'That completes the program. A vision evaluation now shows where you stand against your baseline.') : null,
       status.evaluation.kind === 'due' && status.state !== 'complete'
-        ? h('p', { class: 'note' }, `You have done ${status.evaluation.sessionsSince} sessions since your last vision evaluation. Another one, on a day without a session, shows the trend.`) : null,
+        ? h('p', { class: 'note' }, `You have done ${status.evaluation.sessionsSince} sessions since your last vision evaluation. Your next session will start with one.`) : null,
       p.change ? h('p', { class: 'note' }, describeChange(p.change)) : null,
       sessionSummary(record, { head: false }),
       h('p', { class: 'note' }, 'These figures show a personal trend on this screen. They are not a clinical eye exam.'),

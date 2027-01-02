@@ -57,7 +57,7 @@ export function letterPanel(state) {
       figure('Crisp (whole pixels only)', crispCanvas, factor,
         `Stroke drawn ${snapped} px wide: ${whole ? 'exactly the requested size' : `${sizeError > 0 ? '+' : ''}${fmt(sizeError, 0)}% off, really logMAR ${fmt(strokePxToLogMar(snapped, ppd), 2)}`}.`),
       figure('Anti-aliased (exact size)', aaCanvas, factor,
-        `Stroke drawn ${fmt(exact, 2)} px wide, using grey edge pixels.`),
+        `Stroke drawn ${fmt(exact, 2)} px wide, using gray edge pixels.`),
     );
 
     const arcmin = logMarToStrokeArcmin(s.logMar);
@@ -109,10 +109,10 @@ export function letterPanel(state) {
     h('h2', null, 'Whole-pixel and in-between sizes'),
     strip,
     h('ul', { class: 'checks' },
-      h('li', null, 'Crisp row: neighbouring letters are often the same size, then jump. Anti-aliased row: every letter is a little bigger than the one before.'),
-      h('li', null, 'From 40 cm the anti-aliased letters should look like solid letters with slightly soft edges, not grey smudges.'),
+      h('li', null, 'Crisp row: neighboring letters are often the same size, then jump. Anti-aliased row: every letter is a little bigger than the one before.'),
+      h('li', null, 'From 40 cm the anti-aliased letters should look like solid letters with slightly soft edges, not gray smudges.'),
       h('li', null, 'At a whole-pixel size the two versions must be identical.'),
-      h('li', null, 'In the enlarged view of an in-between size, the edge pixels are grey. Their grey is set so the total light is right.'),
+      h('li', null, 'In the enlarged view of an in-between size, the edge pixels are gray. Their gray is set so the total light is right.'),
     ),
   );
 }

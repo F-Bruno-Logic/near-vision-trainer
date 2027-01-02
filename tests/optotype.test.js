@@ -41,7 +41,7 @@ test('the letter covers 17 of 25 grid squares at any size and position', () => {
   }
 });
 
-test('whole-pixel sizes on pixel boundaries have no grey edge pixels', () => {
+test('whole-pixel sizes on pixel boundaries have no gray edge pixels', () => {
   for (const s of [1, 2, 3]) {
     const { field } = o.letterField({ strokePx: s, direction: 'right' });
     assert.ok(field.every((v) => v === 0 || v === 1), `stroke ${s}`);
@@ -63,7 +63,7 @@ test('a half-pixel shift of a 1-pixel stroke gives two half-covered pixels', () 
   assert.equal(f[3 * 10 + 4], 0);
 });
 
-test('single letter field is centred with a clear margin', () => {
+test('single letter field is centered with a clear margin', () => {
   const { field, w, h } = o.letterField({ strokePx: 2.4, direction: 'up' });
   assert.equal(w, h);
   for (let i = 0; i < w; i++) {

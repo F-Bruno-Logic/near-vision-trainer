@@ -6,7 +6,7 @@ import { CONFIG } from '../config.js';
 let ctx = null;
 
 // iPad and iPhone treat a web page's sounds like ringtones: Silent Mode (the bell in
-// Control Centre) mutes them even with the volume up. Asking for the "playback" kind of
+// Control Center) mutes them even with the volume up. Asking for the "playback" kind of
 // sound, where the browser offers the choice, makes them play like music or video does.
 function preferPlayback() {
   try {

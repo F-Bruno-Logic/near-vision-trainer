@@ -28,7 +28,7 @@ export function sizeToDevicePixels(canvas, scale = 1) {
   canvas.classList.add('stim');
 }
 
-// Grey levels (one per pixel) -> canvas.
+// Gray levels (one per pixel) -> canvas.
 export function codesToCanvas(codes, w, h) {
   const canvas = makeCanvas(w, h);
   const ctx = canvas.getContext('2d');

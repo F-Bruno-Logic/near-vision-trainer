@@ -13,9 +13,11 @@ import { minLogMarForDisplay } from '../logic/units.js';
 import { createStaircase, currentValue, recordResponse, staircaseResult } from '../logic/staircase.js';
 import {
   sizeStaircaseOptions, contrastStaircaseOptions, contrastFromLog, logContrastSensitivity,
-  reactionLetterLogMar, pickDirection, foreperiodFrames, summariseReaction, findBaseline,
+  reactionLetterLogMar, pickDirection, foreperiodFrames, summarizeReaction, findBaseline,
 } from '../logic/evaluation.js';
 import { evaluationSummary, formatDate } from './results.js';
+import { flow } from '../ui/flow.js';
+import { ageFrom, firstSizeStart } from '../logic/profile.js';
 
 const DIRECTIONS = CONFIG.optotype.directions;
 const MAX_REDONE = 5;
@@ -42,6 +44,7 @@ export function evaluateView() {
     fill(box,
       message ? h('p', { class: 'warn' }, message) : null,
       refreshWarning(),
+      flow.afterEvaluation === 'train' ? h('p', { class: 'good-text' }, 'Today\'s session follows this evaluation.') : null,
       h('p', null, 'Three short tests with the letter E, about 6 to 8 minutes in all. Keep both eyes open.'),
       h('p', { class: 'note' }, baseline
         ? `Your baseline is from ${formatDate(baseline.startedAt)}. This evaluation will be compared with it.`
@@ -111,6 +114,9 @@ export function evaluateView() {
     const hz = display.hz;
     const baseline = findBaseline(await store.listEvaluations());
     const ev = CONFIG.evaluation;
+    // The very first evaluation starts nearer to the likely result for the user's age.
+    const setup = (await loadPrefs()).setup || {};
+    const firstStart = baseline ? null : firstSizeStart(CONFIG, ageFrom(setup.birthYear, new Date()));
     const practiceCount = demo ? ev.demo.practiceTrials : ev.practiceTrials;
     const startedAt = new Date().toISOString();
     const log = { acuity: [], reaction: [], contrast: [] };
@@ -135,7 +141,7 @@ export function evaluateView() {
       await warmUp('Test 1 of 3', ev.acuity.practiceLogMar.slice(0, practiceCount)
         .map((size) => (dir) => letterPicture(size, dir, ev.acuity.contrast, ppd)));
       const sizeRun = await adaptiveTest({
-        options: sizeStaircaseOptions(CONFIG, ppd, { demo: isDemo }),
+        options: sizeStaircaseOptions(CONFIG, ppd, { demo: isDemo, startLogMar: firstStart }),
         label: 'Test 1 of 3',
         picture: (value, dir) => letterPicture(value, dir, ev.acuity.contrast, ppd),
         log: log.acuity,
@@ -187,7 +193,7 @@ export function evaluateView() {
           waitFramesActual: r.fixationFramesActual,
         });
       }
-      reaction = summariseReaction(log.reaction, CONFIG);
+      reaction = summarizeReaction(log.reaction, CONFIG);
 
       // --- Test 3: contrast sensitivity -----------------------------------------------------
       const bigLogMar = Math.max(ev.contrast.letterLogMar, minLogMarForDisplay(ppd, CONFIG.optotype.logMarStep, CONFIG.optotype.minStrokePx));
@@ -241,6 +247,7 @@ export function evaluateView() {
       },
       acuity: {
         logMar: acuity.value,
+        startLogMar: firstStart === null ? CONFIG.evaluation.acuity.startLogMar : firstStart,
         atFloor: acuity.atFloor,
         atCeiling: acuity.atCeiling,
         lowConfidence: acuity.lowConfidence,
@@ -278,6 +285,9 @@ export function evaluateView() {
 
   function showSummary(record, baseline, isDemo, saveError) {
     const first = !baseline && !isDemo;
+    // Started from Today's session: its last screen leads on to the session.
+    const onward = flow.afterEvaluation === 'train' && !isDemo;
+    flow.afterEvaluation = null;
     fill(box,
       h('h2', null, isDemo ? 'Demo finished (not saved)' : 'Evaluation finished'),
       saveError ? h('p', { class: 'warn' }, `The result could not be saved: ${saveError.message}`) : null,
@@ -285,8 +295,11 @@ export function evaluateView() {
       first && !saveError ? h('p', null, 'Saved as your baseline. Later evaluations will be compared with it.') : null,
       evaluationSummary(record, isDemo ? null : baseline),
       h('p', { class: 'note' }, 'These figures show a personal trend on this screen. They are not a clinical eye exam.'),
+      onward ? h('p', null, 'Rest your eyes for a minute. Then go on to today\'s session, or leave it for later today.') : null,
       h('div', { class: 'row' },
-        h('a', { class: 'btn primary', href: '#/home' }, 'Done'),
+        onward ? h('a', { class: 'btn primary big', href: '#/train' }, 'Continue to today\'s session') : null,
+        h('a', { class: onward ? 'btn' : 'btn primary', href: '#/home' }, onward ? 'Home' : 'Done'),
+        h('a', { class: 'btn', href: '#/progress' }, 'Progress'),
         h('a', { class: 'btn', href: '#/results' }, 'All results'),
       ),
     );

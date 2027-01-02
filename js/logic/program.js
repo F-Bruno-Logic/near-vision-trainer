@@ -189,7 +189,7 @@ export function lastPaceId(cfg, history) {
   return paceStep(cfg, last ? last.program.paceId : null).id;
 }
 
-// The steps on offer for the next session: the last one and its two neighbours.
+// The steps on offer for the next session: the last one and its two neighbors.
 // ORIGINAL: only one step of change between sessions.
 export function paceChoices(cfg, history) {
   const steps = cfg.program.pace.steps;
@@ -410,7 +410,7 @@ const SETTING_WORDS = {
   oriDeg: (v) => ({ 0: 'upright stripes', 45: 'stripes tilted 45°', 90: 'level stripes', 135: 'stripes tilted 135°' }[v] || `stripes at ${v}°`),
   targetMs: (v) => `a flash of ${v} ms`,
   maskDelayMs: (v) => `what follows the patch ${v} ms after it starts`,
-  flankerDistanceWavelengths: (v) => `neighbours ${v} stripe-widths away`,
+  flankerDistanceWavelengths: (v) => `neighbors ${v} stripe-widths away`,
   crowdCount: (v) => `a crowd of ${v}`,
 };
 

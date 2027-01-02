@@ -58,7 +58,7 @@ function isWhole(v) {
 
 // Coverage field for a single letter, or a letter with four surrounding letters.
 // crowd: null, or { gapLetters, directions: [left, right, above, below] }.
-// A whole-pixel stroke lands exactly on pixel boundaries; other sizes are centred.
+// A whole-pixel stroke lands exactly on pixel boundaries; other sizes are centered.
 export function letterField({ strokePx, direction, crowd = null }) {
   const size = 5 * strokePx;
   const gap = crowd ? crowd.gapLetters * size : 0;

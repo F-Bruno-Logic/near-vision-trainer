@@ -3,7 +3,7 @@
 //
 //   node tools/make-icons.mjs
 //
-// The icon is a plain tumbling E on the app's background grey, drawn with the same
+// The icon is a plain tumbling E on the app's background gray, drawn with the same
 // coverage code the app uses.
 
 import { deflateSync } from 'node:zlib';
@@ -41,13 +41,13 @@ function chunk(type, data) {
   return Buffer.concat([head, data, crc]);
 }
 
-// 8-bit greyscale PNG.
-function greyPng(size, codes) {
+// 8-bit grayscale PNG.
+function grayPng(size, codes) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 0; // greyscale
+  ihdr[9] = 0; // grayscale
   const raw = Buffer.alloc(size * (size + 1));
   for (let y = 0; y < size; y++) {
     raw[y * (size + 1)] = 0; // no filter
@@ -72,7 +72,7 @@ function icon(size) {
   for (let i = 0; i < codes.length; i++) {
     codes[i] = linearToNearestCode(bg + (ink - bg) * coverage[i]);
   }
-  return greyPng(size, codes);
+  return grayPng(size, codes);
 }
 
 mkdirSync(join(root, 'icons'), { recursive: true });

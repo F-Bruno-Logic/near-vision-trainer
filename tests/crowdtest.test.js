@@ -201,7 +201,7 @@ test('gaps run from edge to edge: one letter, or 0.4 of a letter, in whole pixel
     near(sum, 25 * 17 * stroke * stroke, 1e-6);
     // The middle letter sits in the middle of the picture.
     near(g.origin + 2 * g.pitch + 7.5, g.w / 2, 1e-9);
-    // The gap between neighbouring letters is empty.
+    // The gap between neighboring letters is empty.
     const y = Math.round(g.origin + 2);
     for (let x = g.origin + 15; x < g.origin + g.pitch; x++) assert.equal(g.field[y * g.w + x], 0);
   }

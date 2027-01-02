@@ -105,7 +105,7 @@ test('reaction summary: median of right answers inside the valid window', () => 
     t(null, false, true), // no answer
     t(5000),           // too slow: ignored
   ];
-  const s = e.summariseReaction(trials, CONFIG);
+  const s = e.summarizeReaction(trials, CONFIG);
   assert.equal(s.validTrials, 8);
   assert.equal(s.totalTrials, 12);
   assert.equal(s.medianMs, 525);
@@ -116,7 +116,7 @@ test('reaction summary: median of right answers inside the valid window', () => 
 
 test('reaction summary: too few valid answers gives no result', () => {
   const trials = Array.from({ length: 24 }, (_, i) => ({ rtMs: 500, correct: i < 5, timedOut: false }));
-  assert.equal(e.summariseReaction(trials, CONFIG).medianMs, null);
+  assert.equal(e.summarizeReaction(trials, CONFIG).medianMs, null);
 });
 
 test('baseline is the earliest evaluation', () => {
@@ -147,5 +147,5 @@ test('change from baseline: smaller size, shorter time and higher sensitivity ar
 
 test('reaction summary: a short run needs half its answers to count', () => {
   const trials = Array.from({ length: 6 }, (_, i) => ({ rtMs: 400 + i * 10, correct: i < 5, timedOut: false }));
-  assert.equal(e.summariseReaction(trials, CONFIG).medianMs, 420);
+  assert.equal(e.summarizeReaction(trials, CONFIG).medianMs, 420);
 });
