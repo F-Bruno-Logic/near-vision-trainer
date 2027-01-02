@@ -2,7 +2,7 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
-## 2027-01-01: Plan A built: published timing around the flashes (version 0.3.5), waiting for Frank's iPad test
+## 2027-01-01: Plan A built and tested on the iPad: published timing around the flashes (version 0.3.5)
 
 ### Current stage and state
 
@@ -38,7 +38,30 @@ Frank approved plan A of the entry below ("Do step 1, then stop"). It is built a
 - **"Flash timing" flagged 13 of 210 trials in that run**, each a flash one frame (17 ms) long; earlier desktop runs had 3 to 6. They came in three bursts (trials 1 and 2 of one exercise, 7 to 15 of another, 14 to 22 of a third), with six exercises clean, and they do not go with long or short waits. That pattern fits the desktop computer being busy in bursts rather than the new timing, but this was not proven with a second run. The iPad ran 210 of 210 on version 0.3.3; its "Flash timing" line is the check that counts.
 - Forbidden-wording scan of the app files: no hits.
 
-### What Frank should test on the iPad
+### Frank's test results (version 0.3.5, iPad, session of 7:25 PM, his third full session of the day)
+
+- 173 of 210 right (82%). Time on the exercises 10 min 46 s (8 min 8 s on 0.3.3; 10.7 minutes was expected).
+- **Flash timing: all 210 trials ran as requested.** Blank between the patch and what follows it: 2 frames (33 ms), shown so in all 125 flashes. So the 13 flagged trials of the desktop run were the desktop, not the new timing.
+- The uneven pause feels fine. The pause between flash 1 and flash 2 is comfortable.
+- He could not find the "Flash timing" line when asked; it is the small grey text under the table and was in his screenshot. From now on a photo of the results is asked for, not the line.
+- Levels reached (same settings as before):
+
+  | Exercise | Level reached | Right |
+  | --- | --- | --- |
+  | Shrinking E | logMAR 0.40 | 16 of 20 |
+  | Striped patch: yes or no | 3.0% | 20 of 25, yes to nothing 0 of 13 |
+  | Striped patch: first or second | 3.5% | 23 of 25 |
+  | Patch between neighbours | 2.4% | 20 of 25 |
+  | Fading E | 3.5% | 17 of 20 |
+  | Patch, then a crowd | 2.2% | 20 of 25, yes to nothing 1 of 12 |
+  | Patch, then neighbours | 1.1% | 22 of 25 |
+  | Neighbours twice | 2.4% | 20 of 25 |
+  | Crowded E | logMAR 0.32 | 15 of 20 |
+
+- Against the 5:14 PM session most levels are lower (better), most of all Fading E (10% to 3.5%), "Patch, then a crowd" (4.5% to 2.2%) and "Patch, then neighbours" (4.0% to 1.1%). Three sessions in one day, the third with a different pause before the flash, cannot separate practice at the task from the change in timing, so no conclusion is drawn.
+- He approved going on to plan B with the defaults: all seven blocks, black letters.
+
+### What Frank was asked to test
 
 Check for update, Update now, Version 0.3.5, then one full Training session. Expect a longer and uneven pause between the ring and each flash, and a slightly longer pause between flash 1 and flash 2.
 
