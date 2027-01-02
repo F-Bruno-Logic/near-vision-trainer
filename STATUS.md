@@ -52,6 +52,23 @@ All under `evaluation.crowded` in `js/config.js`.
 - Forbidden-wording scan of the app files: no hits.
 - Not checked on a desktop: how the flashes look to the eye on the iPad, and whether the arrows are comfortable further out. That is Frank's test.
 
+### Frank's test results (version 0.3.6, iPad, flashed letter test of 8:06 PM)
+
+- The full test, all seven blocks: 183 letters in "maybe 5 to 7 minutes". **Flash timing: all 183 flashes ran as requested.**
+
+  | Flash | Letters well apart | Letters close together | Extra size needed when close |
+  | --- | --- | --- | --- |
+  | 238 ms (warm-up) | logMAR 0.38 | | |
+  | 116 ms | 0.35 | 0.45 | +0.10 |
+  | 68 ms | 0.52 | 0.55 | +0.02 |
+  | 34 ms | 0.49 | 0.64 | +0.15 |
+
+- Saved as the first test. It was done late in the evening after three training sessions and several evaluations the same day, and Frank said it was tiring for that reason, so it is a tired reading; he may wish to repeat it when fresh and delete this one.
+- Tapping the screen for each flash and then tapping the answer felt "a little odd and cumbersome". He asked whether the original did it that way (it did, by the 2015 paper) and for something less cumbersome with the same result.
+- The arrows further out were fine. No card was unclear.
+- **Way of working changed by Frank:** "why do I have to do a test every blasted time? Couldn't you just build everything and do one test." From here the remaining work (plans C and D and Stage 5) is built in one go, checked in the simulator, and handed to him for a single test. This replaces the brief's "stop after each stage" for the rest of the build.
+- He recalled that the original allowed one session a day. Several were done today for testing; today's levels should not be read as a trend.
+
 ### What Frank should test on the iPad
 
 1. Update to 0.3.6 (Home, Check for update) and check the version at the foot of the home screen.
