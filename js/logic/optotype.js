@@ -82,6 +82,29 @@ export function letterField({ strokePx, direction, crowd = null }) {
   return { field, w, h };
 }
 
+// Coverage field for a square block of n x n letters. directions runs row by row. The
+// gap is from the edge of one letter to the edge of the next, in letter widths. With a
+// whole-pixel stroke and a gap that comes to whole pixels, every letter lands exactly
+// on pixel boundaries.
+export function gridField({ strokePx, directions, gapLetters, n = 5 }) {
+  if (directions.length !== n * n) throw new RangeError(`a block of ${n} x ${n} letters needs ${n * n} directions`);
+  const size = 5 * strokePx;
+  const pitch = size + gapLetters * size;
+  const total = n * size + (n - 1) * gapLetters * size;
+  const margin = Math.ceil(2 * strokePx) + 2;
+  const span = isWhole(total) ? Math.round(total) : Math.ceil(total);
+  const w = span + 2 * margin;
+  const h = w;
+  const origin = (w - total) / 2;
+  const field = new Float32Array(w * h);
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      addE(field, w, h, origin + col * pitch, origin + row * pitch, strokePx, directions[row * n + col]);
+    }
+  }
+  return { field, w, h, origin, pitch, size };
+}
+
 // A row of letters at the given stroke widths, for comparing sizes side by side.
 // With snapToPixels true each stroke is rounded to whole pixels first (never below 1).
 export function stripField(strokesPx, directions, { snapToPixels = false, padPx = 8 } = {}) {

@@ -40,7 +40,9 @@ const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostn
 // side: where the answer buttons sit: 'around' the stimulus, at the screen 'edges'
 // (up top centre, down bottom centre, left and right in the bottom corners), or
 // together at the bottom 'left', 'centre' or 'right'.
-export function createTrialStage({ side = 'around', periodMs, ppd }) {
+// around: optional changes to CONFIG.trial.answersAround for this stage, for a test
+// whose picture is larger than usual.
+export function createTrialStage({ side = 'around', periodMs, ppd, around = null }) {
   const hz = 1000 / periodMs;
   const canvas = document.createElement('canvas');
   const progress = h('span', { class: 'trial-progress' });
@@ -80,7 +82,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
   function placeButtons(rect) {
     sideUsed = side;
     if (side === 'around') {
-      const place = placeAround(CONFIG.trial.answersAround, {
+      const place = placeAround({ ...CONFIG.trial.answersAround, ...(around || {}) }, {
         widthPx: rect.width, heightPx: rect.height, cssPixelsPerDegree: ppd / dpr(),
       });
       if (!place.fits) sideUsed = 'centre';
@@ -207,7 +209,18 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
   };
   dpad.addEventListener('pointerdown', onPress);
   choice.addEventListener('pointerdown', onPress);
+  // A tap anywhere (but on Stop) starts a trial that is waiting for one.
+  const onTap = (e) => {
+    if (!active || !active.waitingForTap || e.target.closest('.trial-stop')) return;
+    active.tapped = true;
+  };
+  overlay.addEventListener('pointerdown', onTap);
   const onKey = (e) => {
+    if (active && active.waitingForTap && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      if (!e.repeat) active.tapped = true;
+      return;
+    }
     const value = KEYS[mode][e.key];
     if (!value) return;
     e.preventDefault();
@@ -232,7 +245,8 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
   }
   const onVisibility = () => {
     if (document.visibilityState === 'visible') acquireWake();
-    else if (active) active.interrupted = true;
+    // Leaving the app spoils a trial, except one still waiting for the tap that starts it.
+    else if (active && !active.waitingForTap) active.interrupted = true;
   };
   document.addEventListener('visibilitychange', onVisibility);
   acquireWake();
@@ -273,9 +287,10 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
   // Run one trial.
   //
   // General form:
-  //   spec.phases      [{ name, picture, frames, marks, label, click, accepts, rtOrigin, critical }]
+  //   spec.phases      [{ name, picture, frames, marks, label, click, accepts, rtOrigin, critical, waitForTap }]
   //                    picture: a ready-made canvas, 'fixation', or null for blank
   //                    frames:  whole frames, or null to hold until the answer
+  //                    waitForTap: hold this phase until the user taps the screen
   //   spec.answer      the right answer ('up', 'yes', 'first', ...)
   //   spec.buttons     'arrows', 'yesno' or 'intervals'
   //   spec.boxHalfPx   half the side of the corner-mark square
@@ -306,6 +321,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
       const trial = {
         spec, stage: 'sequence', index: 0, response: null, accepting: false, interrupted: false,
         phaseStart: null, onset: null, last: null, timedOut: false, actual: [], longFrames: 0,
+        waitingForTap: false, tapped: false,
       };
       active = trial;
 
@@ -316,6 +332,12 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
         const picture = ph.picture === 'fixation' ? fixation : ph.picture;
         draw(picture, null, ph.marks ? { boxHalfPx: spec.boxHalfPx, label: ph.label } : null);
         if (ph.click) sounds.click();
+        trial.waitingForTap = Boolean(ph.waitForTap);
+        trial.tapped = false;
+        if (LOCAL) {
+          if (ph.waitForTap) overlay.dataset.waiting = 'tap';
+          else delete overlay.dataset.waiting;
+        }
         if (ph.rtOrigin) trial.onset = t;
         if (ph.accepts) {
           trial.accepting = true;
@@ -331,6 +353,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
         if (LOCAL) {
           delete overlay.dataset.answer;
           delete overlay.dataset.debug;
+          delete overlay.dataset.waiting;
         }
         const r = trial.response;
         const timing = phases.map((ph, k) => ({
@@ -367,7 +390,9 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
           const gap = t - trial.last;
           if (gap > periodMs * 1.5) trial.longFrames += 1;
           // A long stall means the app was in the background: the trial cannot be trusted.
-          if (gap > 250 && (trial.stage === 'sequence' || trial.stage === 'waiting')) trial.interrupted = true;
+          // Not so while a trial waits for the tap that starts it: nothing has been shown yet.
+          const idle = trial.stage === 'sequence' && phases[trial.index].waitForTap;
+          if (gap > 250 && !idle && (trial.stage === 'sequence' || trial.stage === 'waiting')) trial.interrupted = true;
         }
         trial.last = t;
         if (trial.phaseStart === null) {
@@ -378,7 +403,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
 
         if (trial.stage === 'sequence') {
           const ph = phases[trial.index];
-          if (ph.frames !== null && frames >= ph.frames) {
+          if (ph.waitForTap ? trial.tapped : (ph.frames !== null && frames >= ph.frames)) {
             trial.actual[trial.index] = frames;
             if (trial.index + 1 < phases.length) {
               enter(trial.index + 1, t);
@@ -397,7 +422,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd }) {
             sounds.wrong();
           }
           // Feedback waits for the timeline to finish, unless the last picture is held.
-          const held = trial.stage === 'sequence' && phases[trial.index].frames === null;
+          const held = trial.stage === 'sequence' && phases[trial.index].frames === null && !phases[trial.index].waitForTap;
           if (trial.response && (trial.stage === 'waiting' || held)) {
             if (held) trial.actual[trial.index] = frames;
             draw(null, trial.response.value === spec.answer ? 'right' : 'wrong');

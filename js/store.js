@@ -85,10 +85,27 @@ export function addEvaluation(record) {
   });
 }
 
-// All saved evaluations, oldest first.
-export async function listEvaluations() {
+// The flashed crowded-letter tests are kept beside the evaluations, told apart by kind.
+const CROWDED_KIND = 'crowded-letters';
+
+async function allEvaluationRecords() {
   const all = await run(EVALUATIONS, 'readonly', (s) => s.getAll(), () => [...memory.evaluations.values()]);
   return (all || []).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+}
+
+// All saved evaluations (the three baseline tests), oldest first.
+export async function listEvaluations() {
+  return (await allEvaluationRecords()).filter((r) => r.kind !== CROWDED_KIND);
+}
+
+// Save a flashed crowded-letter test. Resolves to its new id.
+export function addCrowdedTest(record) {
+  return addEvaluation({ ...record, kind: CROWDED_KIND });
+}
+
+// All saved flashed crowded-letter tests, oldest first.
+export async function listCrowdedTests() {
+  return (await allEvaluationRecords()).filter((r) => r.kind === CROWDED_KIND);
 }
 
 export function deleteEvaluation(id) {

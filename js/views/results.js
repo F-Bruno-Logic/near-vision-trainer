@@ -6,6 +6,7 @@ import { CONFIG } from '../config.js';
 import * as store from '../store.js';
 import { formatSnellen } from '../logic/units.js';
 import { findBaseline, compareToBaseline } from '../logic/evaluation.js';
+import { crowdingTable, firstTest } from '../logic/crowdtest.js';
 import { exerciseTitle, describePlan } from './train-text.js';
 import { answerLayoutLabel } from '../ui/prep.js';
 
@@ -152,6 +153,57 @@ function earlierPatches(record) {
   return then !== null && Math.abs(then - CONFIG.gabor.sigmaWavelengths) > 1e-6;
 }
 
+// --- Flashed letter test ---------------------------------------------------------------
+
+// One cell of the table: the size reached, with the change since the first test.
+function crowdedCell(result, then) {
+  if (!result) return '–';
+  if (result.atCeiling) return 'Not read at the largest size';
+  if (result.logMar === null) return 'No result';
+  let text = `logMAR ${fmt(result.logMar, 2)}`;
+  if (result.atFloor) text += ' or smaller';
+  if (result.lowConfidence) text += ' (rough)';
+  if (then && then.logMar !== null && then.logMar !== undefined) {
+    const d = result.logMar - then.logMar;
+    text += Math.abs(d) < 0.005 ? ' (no change)' : ` (${d > 0 ? '+' : '−'}${fmt(Math.abs(d), 2)})`;
+  }
+  return text;
+}
+
+// The table of one flashed letter test. first: the test it is compared with, or null.
+export function crowdedSummary(record, first = null) {
+  const rows = crowdingTable(record.blocks);
+  const compare = first && first.id !== record.id ? crowdingTable(first.blocks) : null;
+  const thenRow = (ms) => (compare ? compare.find((r) => r.ms === ms) : null);
+  const trials = record.blocks.flatMap((b) => b.log);
+  const late = trials.filter((t) => t.timingOk === false).length;
+  const sizes = (record.sizes || []).slice(0, 5).map((s) => fmt(s.logMar, 2)).join(', ');
+  return h('div', { class: 'session-summary' },
+    h('table', { class: 'table' },
+      h('thead', null, h('tr', null,
+        h('th', null, 'Flash'),
+        h('th', null, 'Letters well apart'),
+        h('th', null, 'Letters close together'),
+        h('th', null, 'Extra size needed when close'))),
+      h('tbody', null, rows.map((r) => {
+        const then = thenRow(r.ms);
+        return h('tr', null,
+          h('td', null, `${r.ms} ms${r.warmUp ? ' (warm-up)' : ''}`),
+          h('td', null, crowdedCell(r.wide, then ? then.wide : null)),
+          h('td', null, crowdedCell(r.tight, then ? then.tight : null)),
+          h('td', null, r.difference === null ? '–' : `${r.difference >= 0 ? '+' : '−'}${fmt(Math.abs(r.difference), 2)}`));
+      })),
+    ),
+    h('p', { class: 'note' }, 'Each figure is the smallest letter size you could read in the middle of the block: lower is smaller. '
+      + (compare ? 'In brackets: the change since your first test.' : '')),
+    h('p', { class: 'note' }, late
+      ? `Flash timing: ${late} of ${trials.length} flashes differed from the requested length.`
+      : `Flash timing: all ${trials.length} flashes ran as requested.`),
+    sizes ? h('p', { class: 'note' },
+      `Letter sizes move in whole screen pixels. On this screen the smallest are logMAR ${sizes}. A result between two of them is an average.`) : null,
+  );
+}
+
 // One training session: totals, then a row per exercise.
 export function sessionSummary(record) {
   const t = record.totals;
@@ -184,6 +236,8 @@ export function resultsView() {
 
   async function load() {
     const all = await store.listEvaluations();
+    const crowded = await store.listCrowdedTests();
+    const firstCrowded = firstTest(crowded);
     const sessions = await store.listSessions();
     const baseline = findBaseline(all);
     fill(box,
@@ -204,6 +258,25 @@ export function resultsView() {
               ? 'Delete the baseline? The next oldest evaluation becomes the baseline.'
               : 'Delete this evaluation? This cannot be undone.';
             if (!window.confirm(what)) return;
+            await store.deleteEvaluation(rec.id);
+            load();
+          }, 'small'),
+        ),
+      )),
+
+      h('h2', { class: 'results-heading' }, 'Flashed letter tests'),
+      crowded.length ? null : h('p', null, 'No flashed letter tests saved yet.'),
+      crowded.length ? null : h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/crowded' }, 'Start a flashed letter test')),
+      [...crowded].reverse().map((rec) => h('section', { class: 'eval' },
+        h('div', { class: 'eval-head' },
+          h('h3', null, formatDate(rec.startedAt)),
+          rec.id === firstCrowded.id ? h('span', { class: 'tag' }, 'First') : null,
+          rec.complete ? null : h('span', { class: 'tag' }, `Stopped after ${rec.blocks.length} of ${rec.blocksPlanned} blocks`),
+        ),
+        crowdedSummary(rec, firstCrowded),
+        h('div', { class: 'row' },
+          button('Delete this test', async () => {
+            if (!window.confirm('Delete this flashed letter test? This cannot be undone.')) return;
             await store.deleteEvaluation(rec.id);
             load();
           }, 'small'),

@@ -66,6 +66,7 @@ export function homeView() {
     ),
     h('section', { class: 'actions' },
       display.calibrated ? h('a', { class: 'btn big', href: '#/evaluate' }, 'Vision evaluation') : null,
+      display.calibrated ? h('a', { class: 'btn big', href: '#/crowded' }, 'Flashed letter test') : null,
       h('a', { class: 'btn big', href: '#/results' }, 'Results'),
     ),
     h('section', { class: 'actions' },

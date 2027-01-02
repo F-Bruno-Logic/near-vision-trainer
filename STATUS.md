@@ -2,6 +2,76 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Plan B built: flashed crowded-letter test (version 0.3.6)
+
+### Current stage and state
+
+Frank tested version 0.3.5 (results in the entry below) and wrote "Proceed to the next step unless you have questions." Plan B is built and published as version 0.3.6 and waits for his iPad test. Plans C and D are not started; each needs his go-ahead.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 147 pass, 0 fail (`node --test`).
+
+### What was built
+
+- **A new test, "Flashed letter test"**, on the home screen and offered at the foot of the Vision evaluation screen. It stands beside the three evaluation tests and never replaces them. It follows the method published for the original's own letter test on phones (Journal of Vision 2015, 15(8):23), in our own words and code.
+- **The picture:** a block of 5 x 5 tumbling Es, black on the grey background. The answer is the direction of the middle E; the other 24 point at random. The gap from the edge of one letter to the edge of the next is 1 letter ("well apart") or 0.4 of a letter ("close together"), and grows and shrinks with the letters.
+- **One letter:** a small ring marks the middle **until the user taps anywhere on the screen** (or presses Space); then 300 ms of plain grey; then the flash; then the four arrows answer, with no time limit. High tone for right, low tone for wrong, tick or cross, as elsewhere.
+- **Seven blocks in the published order:** 238 ms well apart (warm-up), 116 ms close, 116 ms apart, 68 ms close, 68 ms apart, 34 ms close, 34 ms apart (14, 7, 7, 4, 4, 2, 2 frames at 60 Hz). A card before each block says which it is; a break can be taken there.
+- **The rule:** one size larger after each mistake, one size smaller after two right answers in a row. A block ends after 8 reversals and its result is the geometric mean of the sizes at the last 6. It also ends at the smallest size after six right in a row ("or smaller"), and at the largest size on the first mistake there ("not read at the largest size").
+- **Sizes in whole screen pixels**, as in the study: the stroke of the E is 1, 2, 3 ... 14 device pixels on the iPad, which is logMAR -0.08, 0.22, 0.39, 0.52, 0.62 ... 1.06. Every block starts at a stroke of 7 pixels (logMAR 0.76).
+- **Results:** a table of flash length against "letters well apart", "letters close together" and the extra size needed when close (close minus apart), with the warm-up on its own row; after the first test, the change since that first test in brackets. Shown at the end of the test and under a new heading, "Flashed letter tests", on the Results screen, each with its own Delete button.
+- **Stored apart from the baseline.** The records carry their own kind (`crowded-letters`); the evaluation list, the Baseline badge and the "compared with your baseline" lines do not see them. Each record holds every letter shown (size, direction, answer, answer time, frames actually shown) and the settings in force.
+- **Stop keeps what is done.** Stopping after at least one block beyond the warm-up saves the finished blocks, marked "Stopped after n of 7 blocks". Stopping earlier saves nothing.
+- **"Short try-out (not saved)"**: all seven blocks with very few letters each, to see how the test goes.
+- The answer arrows stand further out in this test (4.7 degrees from the middle instead of 3), so that the largest block of letters fits between them. Training and the evaluation keep their usual places.
+- The trial screen gained "wait for a tap to start" (`waitForTap`). A pause, or leaving the app, while the ring waits does not spoil the letter that follows.
+- The left-or-right reaction test of the same paper is not built.
+
+### Assumptions settled, changed or added (with the config key)
+
+All under `evaluation.crowded` in `js/config.js`.
+
+- PUBLISHED: `gridLetters` 5; `gaps` 1 and 0.4 letter; `blocks` (lengths and order); `preBlankMs` 300 and the tap to start; `rightInRowToShrink` 2; `reversalsToEnd` 8 and `reversalsIgnored` 2; `floorRightInRow` 6; the stop at the largest size on a mistake; `maxLogMar` 1.06; sizes in whole pixels with a smallest stroke of one pixel.
+- `startLogMar` 0.78: worked out, not stated. The paper says eight mistakes from the start reach the largest size; on its phones (pixels of 0.078 mm) that puts the start at logMAR 0.78. On the iPad the nearest whole-pixel size is a stroke of 7 pixels, logMAR 0.76, which is 7 sizes below the largest, not 8.
+- `contrast` 1 (black letters): ASSUMPTION. The paper says "black on a gray background" and also gives the contrast as 29%. Frank's default was black. Still a question for the research chat.
+- `maxTrials` 80 per block: ASSUMPTION, a safety net that is not in the study. A block ended by it is marked "(rough)".
+- `buttonClearanceDeg` 0.4: ASSUMPTION, the room between the largest block of letters and the arrows.
+- `demo`: the try-out ends a block after 3 reversals or 14 letters. Ours, not published.
+- Different from the study and not adjustable here: the iPad's pixels are larger for the eye than the phones' (0.83 against 0.67 minutes of arc), so the smallest letter is logMAR -0.08 against -0.18 and the steps between the small sizes are coarser; the grey background's brightness is whatever the iPad is set to (the study used 120 cd/m2).
+
+### Checks run
+
+- `node --test`: 147 pass, 0 fail. Sixteen new tests: the sizes on the study's phones match its published limits (-0.18 to 1.06, seventeen sizes, start eight below the largest); the iPad's sizes; the block order and frame counts; the rule for larger and smaller; where reversals are counted; the end after 8 reversals with the geometric mean of the last 6; the end at the smallest size; the end at the largest size; the safety net; the try-out; 300 simulated viewers end near the size they read 7 times in 10, in under 45 letters a block; the 25 directions; the gaps in whole pixels with no letters touching and the middle letter in the middle of the picture; the arrows clear of the largest block; the results table; the first test.
+- One simulated run in a hidden desktop browser at the iPad's screen size, signed out, with a simulated viewer whose limit is worse with close letters and short flashes:
+  - A stop during the second block saved nothing. A try-out ran all seven blocks (94 letters) and saved nothing.
+  - The full test: 179 letters in 2 min 56 s for the simulated viewer (a person will take far longer, since each letter waits for a tap). All seven blocks ended after 8 reversals, each with 21 to 28 letters. Results: warm-up 0.31; 116 ms 0.35 apart and 0.41 close; 68 ms 0.35 and 0.51; 34 ms 0.49 and 0.58. The simulated limits were 0.30 to 0.55, so the order and sizes came out as put in.
+  - **Every flash ran for the frames asked (14, 7, 4, 2) and every blank for 18 frames, in all 179 letters.** Every block started at a stroke of 7 pixels.
+  - A second test stopped after block 3 was saved, marked as stopped, and showed its change since the first. The Results screen listed both under their own heading; the evaluation list still showed one evaluation with its Baseline badge; the Vision evaluation screen still named the right baseline.
+  - No page errors. The test browser profile was checked afterwards: no account, no sync, no extensions.
+- By hand in the app's own browser pane: an arrow tapped while the ring waits starts the flash and is not taken as an answer; Space starts it too; a long pause at the ring does not repeat the letter; the vision evaluation's short demo still runs (the trial screen was changed).
+- Forbidden-wording scan of the app files: no hits.
+- Not checked on a desktop: how the flashes look to the eye on the iPad, and whether the arrows are comfortable further out. That is Frank's test.
+
+### What Frank should test on the iPad
+
+1. Update to 0.3.6 (Home, Check for update) and check the version at the foot of the home screen.
+2. Home, Flashed letter test. First tick "Short try-out (not saved)" and run it to see how it goes; then run the full test without the tick, reading glasses off, 40 cm.
+3. Tell me: is tapping the screen for each flash comfortable; are the arrows still easy to reach now that they stand further out; was any card unclear; how long did it take; was it tiring.
+4. A photo of the results table.
+
+### Open questions
+
+- For Frank, after his test: keep black letters, or try the paper's other reading (29% contrast)? Should the test be repeated on a schedule (for example with each follow-up evaluation, which is plan D)?
+- For the research chat: the 2015 paper's letters, black or 29%; its exact starting size.
+- Still recommended once: redo the vision evaluation with the ring and the buttons around the picture.
+- Unanswered from earlier, not blocking: Surface Book model; impressions of the Letter E bench tab; the home screen's refresh reading.
+
+### Known issues
+
+- With whole-pixel sizes the steps at the small end are coarse (logMAR -0.08, 0.22, 0.39). A result between two of them is an average of sizes shown, not a size that was shown. Small differences between two blocks or two tests mean little.
+- The try-out's figures are rough by design.
+- The app's own browser pane on this desktop sometimes draws only one frame a second while hidden; letters are then shown again, as they should be. This does not concern the iPad.
+
 ## 2027-01-01: Plan A built and tested on the iPad: published timing around the flashes (version 0.3.5)
 
 ### Current stage and state

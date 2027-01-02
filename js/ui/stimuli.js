@@ -2,7 +2,7 @@
 
 import { CONFIG } from '../config.js';
 import { coverageToCanvas, renderElements } from './render.js';
-import { letterField } from '../logic/optotype.js';
+import { letterField, gridField } from '../logic/optotype.js';
 import { logMarToStrokePx } from '../logic/units.js';
 import { buildStimulus, buildMask, ghosts } from '../logic/layout.js';
 import { fieldSizeFor } from '../logic/gabor.js';
@@ -13,6 +13,13 @@ const seed = () => Math.floor(Math.random() * 2 ** 31);
 //   crowd: null, or { gapLetters, directions: [left, right, above, below] }
 export function letterPicture(logMar, direction, contrast, ppd, crowd = null) {
   const { field, w, h } = letterField({ strokePx: logMarToStrokePx(logMar, ppd), direction, crowd });
+  return coverageToCanvas(field, w, h, contrast, { dither: CONFIG.display.dither, seed: seed() });
+}
+
+// A square block of tumbling Es at a whole-pixel stroke; directions runs row by row.
+export function letterGridPicture(strokePx, directions, gapLetters, contrast) {
+  const n = Math.round(Math.sqrt(directions.length));
+  const { field, w, h } = gridField({ strokePx, directions, gapLetters, n });
   return coverageToCanvas(field, w, h, contrast, { dither: CONFIG.display.dither, seed: seed() });
 }
 

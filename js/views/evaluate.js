@@ -68,6 +68,10 @@ export function evaluateView() {
         }, 'primary big'),
       ),
       h('p', { class: 'note' }, 'You can stop at any time with the Stop button. A stopped evaluation is not saved.'),
+
+      h('h2', null, 'A further test'),
+      h('p', null, 'The flashed letter test shows a block of letters for a fraction of a second. It takes 10 to 15 minutes and its results are kept apart from the three tests above.'),
+      h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/crowded' }, 'Flashed letter test')),
     );
   }
 

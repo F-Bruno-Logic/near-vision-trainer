@@ -257,6 +257,58 @@ export const CONFIG = {
     },
 
     // The short demo run: same screens, far fewer letters, nothing saved.
+    // The flashed crowded-letter test, beside the three tests above and never in place
+    // of them. PUBLISHED unless marked: the method of the original's own letter test on
+    // phones at 40 cm (Journal of Vision 2015, 15(8):23).
+    crowded: {
+      // A block of 5 x 5 Es; the answer is the direction of the middle one.
+      gridLetters: 5,
+      // Gap from the edge of one letter to the edge of the next, in letter widths. It
+      // grows and shrinks with the letters.
+      gaps: { wide: 1, tight: 0.4 },
+      // The blocks in their published order. The first served as practice.
+      blocks: [
+        { ms: 238, gap: 'wide', warmUp: true },
+        { ms: 116, gap: 'tight' },
+        { ms: 116, gap: 'wide' },
+        { ms: 68, gap: 'tight' },
+        { ms: 68, gap: 'wide' },
+        { ms: 34, gap: 'tight' },
+        { ms: 34, gap: 'wide' },
+      ],
+      // A ring marks the middle until the user taps the screen; then this much plain
+      // grey; then the flash.
+      preBlankMs: 300,
+      // One size larger after each mistake, one size smaller after this many right
+      // answers in a row.
+      rightInRowToShrink: 2,
+      // A block ends after this many reversals; its result is the geometric mean of
+      // the sizes at the later ones, the first few being ignored.
+      reversalsToEnd: 8,
+      reversalsIgnored: 2,
+      // It also ends at the smallest size after this many right answers in a row, and
+      // at the largest size on the first mistake.
+      floorRightInRow: 6,
+      // The largest size, in logMAR. Sizes are whole device pixels (a stroke of 1, 2,
+      // 3 ... pixels), as in the study; the smallest is a stroke of one pixel.
+      maxLogMar: 1.06,
+      // Where a block starts. Worked out from the study: eight mistakes from the start
+      // reach the largest size, which on its phones puts the start at logMAR 0.78.
+      // The whole-pixel size nearest to it is used.
+      startLogMar: 0.78,
+      // ASSUMPTION (evaluation.crowded.contrast): black letters. The study says "black
+      // on a gray background" and also gives the contrast as 29%; Frank chose black.
+      contrast: 1,
+      // ASSUMPTION (evaluation.crowded.maxTrials): a safety net, so that a block cannot
+      // run on without end. Not in the study.
+      maxTrials: 80,
+      // ASSUMPTION (evaluation.crowded.buttonClearanceDeg): room between the largest
+      // block of letters and the answer arrows around it.
+      buttonClearanceDeg: 0.4,
+      // A short run for trying the test out. Not saved.
+      demo: { reversalsToEnd: 3, reversalsIgnored: 1, maxTrials: 14 },
+    },
+
     demo: {
       practiceTrials: 2,
       reactionTrials: 6,

@@ -4,7 +4,7 @@
 // VERSION must match js/version.js, and PRECACHE must list every file the app needs.
 // A unit test (tests/sw.test.js) checks both.
 
-const VERSION = '0.3.5';
+const VERSION = '0.3.6';
 const CACHE = `nvt-${VERSION}`;
 
 const PRECACHE = [
@@ -24,6 +24,7 @@ const PRECACHE = [
   './js/logic/color.js',
   './js/logic/dither.js',
   './js/logic/evaluation.js',
+  './js/logic/crowdtest.js',
   './js/logic/gabor.js',
   './js/logic/layout.js',
   './js/logic/optotype.js',
@@ -46,6 +47,7 @@ const PRECACHE = [
   './js/views/bench-timing.js',
   './js/views/calibrate.js',
   './js/views/evaluate.js',
+  './js/views/crowded.js',
   './js/views/home.js',
   './js/views/results.js',
   './js/views/train.js',
