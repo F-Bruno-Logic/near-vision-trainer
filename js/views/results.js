@@ -8,12 +8,53 @@ import { formatSnellen } from '../logic/units.js';
 import { findBaseline, compareToBaseline } from '../logic/evaluation.js';
 import { crowdingTable, firstTest } from '../logic/crowdtest.js';
 import { exerciseTitle, describePlan } from './train-text.js';
+import { describeChange } from '../logic/program.js';
 import { answerLayoutLabel } from '../ui/prep.js';
 
 export function formatDate(iso) {
   const d = new Date(iso);
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
     + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+// A calendar day ('YYYY-MM-DD') in words.
+export function formatDay(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+const whole = (n) => Math.round(n).toLocaleString('en-US');
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
+
+// The score against the target score, as a bar. status: from logic/program.js.
+export function scoreBar(status) {
+  const share = Math.max(0, Math.min(1, status.target ? status.score / status.target : 0));
+  const sessions = status.state === 'complete'
+    ? `${status.sessionsDone} sessions done.`
+    : `${status.sessionsDone} of at least ${status.minSessions} sessions done.`;
+  return h('div', { class: 'score' },
+    h('div', { class: 'score-track', role: 'img', 'aria-label': `${Math.round(share * 100)}% of the target score` },
+      h('div', { class: 'score-fill', style: { width: `${(share * 100).toFixed(1)}%` } })),
+    h('p', { class: 'note' }, `Score ${whole(status.score)} of a target of ${whole(status.target)}. ${sessions}`),
+  );
+}
+
+const LEVEL_NAMES = Object.fromEntries(CONFIG.program.levels.map((l) => [l.id, l.name]));
+
+// The line that heads a session of the program.
+function programLines(record) {
+  const p = record.program;
+  if (!p) return null;
+  const head = record.mode === 'maintenance'
+    ? `Short session ${p.number} after the program.`
+    : `Session ${p.number} of the program. Level: ${LEVEL_NAMES[p.levelId] || p.levelId}.`;
+  const score = p.score.bonus
+    ? `${whole(p.score.points)} points plus ${whole(p.score.bonus)} for training on schedule: ${whole(p.score.total)}.`
+    : `${whole(p.score.total)} points.`;
+  return [
+    h('p', null, `${head} ${score}`),
+    p.change ? h('p', { class: 'note' }, describeChange(p.change)) : null,
+  ];
 }
 
 function acuityText(a) {
@@ -109,7 +150,9 @@ export function levelText(result) {
   if (result.value === null || result.value === undefined) return 'No level';
   const core = result.unit === 'logMar'
     ? `logMAR ${fmt(result.value, 2)}`
-    : `${contrastPct(10 ** result.value)} contrast`;
+    : result.unit === 'logIncrement'
+      ? `${contrastPct(10 ** result.value)} stronger`
+      : `${contrastPct(10 ** result.value)} contrast`;
   if (result.atFloor) return `${core} (the limit of this exercise)`;
   return result.lowConfidence ? `${core} (rough)` : core;
 }
@@ -199,22 +242,25 @@ export function crowdedSummary(record, first = null) {
     h('p', { class: 'note' }, late
       ? `Flash timing: ${late} of ${trials.length} flashes differed from the requested length.`
       : `Flash timing: all ${trials.length} flashes ran as requested.`),
+    record.startMode === 'auto' ? h('p', { class: 'note' }, 'Each flash came by itself after the answer.') : null,
     sizes ? h('p', { class: 'note' },
       `Letter sizes move in whole screen pixels. On this screen the smallest are logMAR ${sizes}. A result between two of them is an average.`) : null,
   );
 }
 
 // One training session: totals, then a row per exercise.
-export function sessionSummary(record) {
+export function sessionSummary(record, { head = true } = {}) {
   const t = record.totals;
   const allTrials = record.blocks.flatMap((b) => b.log);
   const late = allTrials.filter((x) => x.timingOk === false).length;
+  const rated = record.program && Array.isArray(record.program.stars);
   return h('div', { class: 'session-summary' },
+    head ? programLines(record) : null,
     h('p', null, `${t.correct} of ${t.trials} right (${Math.round(t.accuracy * 100)}%). Time on the exercises: ${duration(record.activeMs)}.`),
     h('table', { class: 'table' },
-      h('thead', null, h('tr', null, h('th', null, 'Exercise'), h('th', null, 'Level reached'), h('th', null, 'Right'))),
-      h('tbody', null, record.blocks.map((b) => h('tr', null,
-        h('td', null, exerciseTitle(b.id)),
+      h('thead', null, h('tr', null, h('th', null, rated ? 'Round' : 'Exercise'), h('th', null, 'Level reached'), h('th', null, 'Right'))),
+      h('tbody', null, record.blocks.map((b, k) => h('tr', null,
+        h('td', null, exerciseTitle(b.id), rated && record.program.stars[k] ? h('div', { class: 'note' }, stars(record.program.stars[k])) : null),
         h('td', null, levelText(b.result)),
         h('td', null, `${b.result.correct} of ${b.result.trials}`,
           b.result.emptyTrials ? h('div', { class: 'note' }, `Yes to nothing: ${b.result.falseAlarms} of ${b.result.emptyTrials}`) : null),
@@ -229,6 +275,13 @@ export function sessionSummary(record) {
     earlierPatches(record) ? h('p', { class: 'note' },
       'Made before version 0.3.3, when the striped patches were wider, the cover exercises were different and Yes/No had fewer empty trials. Its patch levels are not like for like with later sessions.') : null,
   );
+}
+
+// What kind of session a saved record is, in a few words.
+export function sessionLabel(rec) {
+  if (rec.mode === 'program' && rec.program) return `Session ${rec.program.number}`;
+  if (rec.mode === 'maintenance' && rec.program) return `Short session ${rec.program.number}`;
+  return 'Free practice';
 }
 
 export function resultsView() {
@@ -285,9 +338,9 @@ export function resultsView() {
 
       h('h2', { class: 'results-heading' }, 'Training sessions'),
       sessions.length ? null : h('p', null, 'No training sessions saved yet.'),
-      sessions.length ? null : h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/train' }, 'Start a training session')),
+      sessions.length ? null : h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/train' }, 'Go to today\'s session')),
       [...sessions].reverse().map((rec, n) => h('details', { class: 'session', open: n === 0 },
-        h('summary', null, `${formatDate(rec.startedAt)} · ${rec.totals.correct} of ${rec.totals.trials} right`),
+        h('summary', null, `${formatDate(rec.startedAt)} · ${sessionLabel(rec)} · ${rec.totals.correct} of ${rec.totals.trials} right`),
         sessionSummary(rec),
         h('div', { class: 'row' },
           button('Delete this session', async () => {

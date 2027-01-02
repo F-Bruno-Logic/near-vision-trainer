@@ -70,8 +70,12 @@ export const CONFIG = {
     // PUBLISHED: two flankers, collinear with the target, 60% contrast.
     count: 2,
     contrast: 0.6,
-    // 2012 lab values; the app's own distances were never published.
-    distancesWavelengths: [2, 3, 4],
+    // 2012 lab values, and 1.5 from the 2014 laboratory study; the app's own distances
+    // were never published (the 2014 paper gives 0 to 4 for its training).
+    // ORIGINAL: a second layout, a cross of four neighbours: two in line with the
+    // stripes and two side by side. ASSUMPTION (flankers.crossDistance): all four sit
+    // at the same distance.
+    distancesWavelengths: [1.5, 2, 3, 4],
   },
 
   crowding: {
@@ -279,6 +283,14 @@ export const CONFIG = {
       // A ring marks the middle until the user taps the screen; then this much plain
       // grey; then the flash.
       preBlankMs: 300,
+      // How each flash is called up.
+      //   'tap'   PUBLISHED: the ring waits until the user taps the screen.
+      //   'auto'  the ring shows for autoRingMs after each answer, then the flash comes
+      //           by itself. Frank found the tap before every flash cumbersome.
+      // The user chooses on the test's first screen; this is the choice offered first.
+      // ASSUMPTION (evaluation.crowded.autoRingMs): how long the ring shows in 'auto'.
+      startDefault: 'auto',
+      autoRingMs: 700,
       // One size larger after each mistake, one size smaller after this many right
       // answers in a row.
       rightInRowToShrink: 2,
@@ -348,6 +360,36 @@ export const CONFIG = {
       { id: 'gabor-flanked-then-flankers', kind: 'gabor', adapts: 'contrast', response: 'interval', arrangement: 'flanked', after: 'flankers', trials: 25 },
       { id: 'e-crowded', kind: 'letter', adapts: 'size', response: 'direction', crowded: true, trials: 20 },
     ],
+    // ORIGINAL: the kinds of patch exercise, set by what is shown with the target and
+    // what arrives after it. Each can be answered Yes/No or First/Second, except
+    // 'stronger', which needs two flashes.
+    //   task 'stronger'  a patch shows in both flashes and is stronger in one; the
+    //                    level is the difference the user can just tell
+    // Not built: one further combination the original listed (crowd and late
+    // neighbours together), for which too little is known.
+    types: {
+      alone: { arrangement: 'alone', after: null },
+      stronger: { arrangement: 'alone', after: null, task: 'stronger', responses: ['interval'] },
+      flanked: { arrangement: 'flanked', after: null },
+      cross: { arrangement: 'cross', after: null },
+      'then-flankers': { arrangement: 'alone', after: 'flankers' },
+      'then-cross': { arrangement: 'alone', after: 'cross' },
+      'flanked-then-flankers': { arrangement: 'flanked', after: 'flankers' },
+      'cross-then-cross': { arrangement: 'cross', after: 'cross' },
+      'then-crowd': { arrangement: 'alone', after: 'crowd' },
+      'flanked-then-crowd': { arrangement: 'flanked', after: 'crowd' },
+    },
+    // How many trials one exercise gets when it is tried on its own.
+    singleTrials: 25,
+    // "Which flash was stronger".
+    // ASSUMPTION (training.stronger.pedestalContrast): the strength of the patch shown
+    // in both flashes. Not published.
+    // ASSUMPTION (training.stronger.startIncrement): the difference the exercise starts at.
+    stronger: {
+      pedestalContrast: 0.2,
+      startIncrement: 0.2,
+    },
+
     // The short try-out: this many trials per exercise, nothing saved.
     tryOutTrials: 5,
 
@@ -442,5 +484,156 @@ export const CONFIG = {
     },
     // A level counts as "at the limit" when this many trials in a row sat there.
     limitRunTrials: 5,
+  },
+
+  // The program: which session comes next, and what it holds.
+  // PUBLISHED (2016 paper, product FAQ): about 210 trials a session; at most one
+  // session a calendar day, three a week advised; at least 25 sessions, ending when
+  // results level off (25 to 65 in the study); stripe direction changes every 2
+  // sessions; one setting changes at a time, from the last session's results; two short
+  // sessions a month afterwards.
+  // ORIGINAL (the original app's program): up to 8 rounds a session; one way of
+  // answering per session; five levels in this order; a pace setting of five steps
+  // that changes only the pause before each trial, one step at a time; a pause after
+  // 30 seconds without an answer; points for right answers, more at harder levels;
+  // 1 to 3 stars a round from how far the level moved; a bonus of 10% for training
+  // within 2 days of the last session; a score shown against a target score.
+  // Everything else below is an ASSUMPTION: the original's numbers came from a server
+  // that is gone.
+  program: {
+    trialsPerSession: 210,
+    rounds: 8,
+    minSessions: 25,
+    maxSessions: 65,
+    sessionsPerWeekAdvised: 3,
+
+    // ASSUMPTION (program.responses): the way of answering alternates from session to
+    // session, starting with First or Second.
+    responses: ['interval', 'yesno'],
+    // PUBLISHED: every 2 sessions. ASSUMPTION (program.orientationOrder): the order.
+    orientationEverySessions: 2,
+    orientationOrder: [0, 90, 45, 135],
+
+    // ASSUMPTION (program.start): the settings of session 1, the easiest of each.
+    start: { sfCpd: 2, oriDeg: 0, targetMs: 116, maskDelayMs: 150, flankerDistanceWavelengths: 4, crowdCount: 4 },
+
+    // ASSUMPTION (program.levels): what each level holds. The names and their order
+    // are the original's; the contents are not known.
+    //   sessions  how many sessions the level lasts (null: until the program ends)
+    //   rounds    the kinds of exercise of a session, in order (see training.types).
+    //             In a Yes/No session 'stronger' is replaced by 'alone'.
+    //   ladders   the settings this level makes harder, each with its steps in order
+    levels: [
+      {
+        id: 'speed', name: 'Speed', sessions: 6,
+        rounds: ['alone', 'flanked', 'alone', 'cross', 'alone', 'flanked', 'alone', 'cross'],
+        ladders: [{ key: 'targetMs', steps: [116, 68, 34] }],
+      },
+      {
+        id: 'sequential', name: 'Sequence', sessions: 6,
+        rounds: ['alone', 'then-flankers', 'flanked', 'flanked-then-flankers', 'alone', 'then-cross', 'cross', 'cross-then-cross'],
+        ladders: [{ key: 'maskDelayMs', steps: [150, 116, 83, 68] }],
+      },
+      {
+        id: 'crowding', name: 'Crowding', sessions: 6,
+        rounds: ['alone', 'then-crowd', 'flanked', 'flanked-then-crowd', 'alone', 'then-crowd', 'cross', 'flanked-then-crowd'],
+        ladders: [
+          { key: 'crowdCount', steps: [4, 6, 8, 11] },
+          { key: 'flankerDistanceWavelengths', steps: [4, 3, 2] },
+        ],
+      },
+      {
+        id: 'contrast', name: 'Contrast', sessions: 6,
+        rounds: ['alone', 'stronger', 'flanked', 'alone', 'stronger', 'cross', 'alone', 'flanked'],
+        ladders: [{ key: 'sfCpd', steps: [2, 3, 4, 6, 8] }],
+      },
+      {
+        id: 'consolidation', name: 'Consolidation', sessions: null,
+        rounds: ['alone', 'flanked', 'then-flankers', 'then-crowd', 'cross', 'flanked-then-flankers', 'stronger', 'flanked-then-crowd'],
+        ladders: [
+          { key: 'sfCpd', steps: [2, 3, 4, 6, 8] },
+          { key: 'targetMs', steps: [116, 68, 34] },
+          { key: 'maskDelayMs', steps: [150, 116, 83, 68] },
+          { key: 'crowdCount', steps: [4, 6, 8, 11] },
+          { key: 'flankerDistanceWavelengths', steps: [4, 3, 2] },
+        ],
+      },
+    ],
+
+    // PUBLISHED: a setting advances after a contrast criterion is met.
+    // ASSUMPTION (program.advanceAtContrast, program.easeAtContrast): the criterion.
+    // A session's level is the geometric mean of the contrast levels of its rounds.
+    // The step is judged on the sessions done at the present settings, at most the
+    // last two, so that both ways of answering count (the stripe direction may differ).
+    // At or below the first, one setting of the level moves one step harder; at or
+    // above the second, one moves a step back. Never in a session whose stripe
+    // direction changes: that is the one change.
+    advanceAtContrast: 0.04,
+    easeAtContrast: 0.15,
+
+    // ORIGINAL: five steps, changing only the pause before each trial.
+    // ASSUMPTION (program.pace.steps): how long the ring shows at each step.
+    pace: {
+      steps: [
+        { id: 'slower', label: 'Slower', fixationMs: 1000 },
+        { id: 'slow', label: 'Slow', fixationMs: 700 },
+        { id: 'medium', label: 'Medium', fixationMs: 400 },
+        { id: 'fast', label: 'Fast', fixationMs: 250 },
+        { id: 'faster', label: 'Faster', fixationMs: 150 },
+      ],
+      start: 'medium',
+    },
+    // ORIGINAL: a session pauses by itself after 30 seconds without an answer.
+    idlePauseMs: 30000,
+
+    score: {
+      // ASSUMPTION (program.score.basePoints, pointsPerStep): a right answer earns the
+      // base, plus this much for every tenth of a log unit the patch is below 100%.
+      // So 30% earns 20, 3% earns 40 and 1% earns 50.
+      basePoints: 10,
+      pointsPerStep: 2,
+      // ASSUMPTION (program.score.stars): the level must move this many log units
+      // harder during a round for 2 and for 3 stars.
+      starsTwoLog: 0.1,
+      starsThreeLog: 0.3,
+      // ORIGINAL.
+      bonusShare: 0.1,
+      bonusWithinDays: 2,
+      // ASSUMPTION (program.score.targetPerSession): the target score is this times
+      // minSessions. A session at typical levels (patches seen at 3 to 5% contrast,
+      // about four answers in five right) earns about this much, so the target is
+      // reached near session 25 by a typical viewer and later by a weaker one.
+      targetPerSession: 6000,
+    },
+
+    // ASSUMPTION (program.kindCarryOverEasierLog): in the program the settings change
+    // from session to session, so a round seldom meets the very same settings twice. It
+    // then starts this much easier (in log contrast, on top of training.carryOver) than
+    // the level last reached in the same kind of round, instead of from the top.
+    kindCarryOverEasierLog: 0.1,
+
+    // ASSUMPTION (program.plateau): results have levelled off when, over this many
+    // sessions, no setting moved harder and the session level of the later half is
+    // less than minGainLog better than that of the earlier half.
+    plateau: { sessions: 6, minGainLog: 0.05 },
+
+    // ASSUMPTION (program.evaluationEverySessions): an evaluation is suggested after
+    // this many sessions since the last one. The FAQ says "roughly every 2 to 3
+    // weeks", which is about this many sessions at three a week.
+    evaluationEverySessions: 6,
+
+    // PUBLISHED: about two short sessions a month after the program.
+    // ASSUMPTION (program.maintenance.*): half a session, no sooner than two weeks
+    // after the last one, with the first four rounds of the last level.
+    maintenance: { minDaysBetween: 14, rounds: 4, trials: 104 },
+  },
+
+  // Reminders: a calendar file the user adds to their own calendar. Nothing is sent.
+  reminders: {
+    // ASSUMPTION (reminders.*): the days and time offered first, and the length of
+    // the calendar entry.
+    defaultDays: ['MO', 'WE', 'FR'],
+    defaultTime: '19:00',
+    durationMinutes: 15,
   },
 };

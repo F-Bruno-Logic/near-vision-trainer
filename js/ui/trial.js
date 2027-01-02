@@ -42,11 +42,14 @@ const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostn
 // together at the bottom 'left', 'centre' or 'right'.
 // around: optional changes to CONFIG.trial.answersAround for this stage, for a test
 // whose picture is larger than usual.
-export function createTrialStage({ side = 'around', periodMs, ppd, around = null }) {
+// pausable: show a Pause button beside Stop (training sessions).
+export function createTrialStage({ side = 'around', periodMs, ppd, around = null, pausable = false }) {
   const hz = 1000 / periodMs;
   const canvas = document.createElement('canvas');
   const progress = h('span', { class: 'trial-progress' });
   const stopBtn = h('button', { type: 'button', class: 'trial-stop', 'aria-label': 'Stop' }, 'Stop');
+  const pauseBtn = h('button', { type: 'button', class: 'trial-stop trial-pause', 'aria-label': 'Pause' }, 'Pause');
+  pauseBtn.hidden = true;
   const card = h('div', { class: 'trial-card' });
   card.hidden = true;
   const dpad = h('div', { class: `dpad dpad-side-${side}` },
@@ -59,7 +62,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
   const choice = h('div', { class: `choice choice-side-${side}` });
   choice.hidden = true;
   const overlay = h('div', { class: 'trial-overlay' },
-    canvas, h('div', { class: 'trial-top' }, stopBtn, progress), card, dpad, choice);
+    canvas, h('div', { class: 'trial-top' }, stopBtn, pauseBtn, progress), card, dpad, choice);
   overlay.style.background = BG_CSS;
   document.body.append(overlay);
   document.body.classList.add('no-scroll');
@@ -174,6 +177,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
   }
 
   function showButtons() {
+    pauseBtn.hidden = cardUp || !pausable;
     dpad.hidden = cardUp || mode !== 'arrows';
     choice.hidden = cardUp || mode === 'arrows';
   }
@@ -232,6 +236,10 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
   }, { passive: false });
   overlay.addEventListener('contextmenu', (e) => e.preventDefault());
   stopBtn.addEventListener('click', () => abort());
+  // Pause ends the trial in hand without an answer; the caller shows it again.
+  pauseBtn.addEventListener('click', () => {
+    if (active && !active.response) active.pause = 'button';
+  });
   const onResize = () => layout();
   window.addEventListener('resize', onResize);
 
@@ -295,12 +303,15 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
   //   spec.buttons     'arrows', 'yesno' or 'intervals'
   //   spec.boxHalfPx   half the side of the corner-mark square
   //   spec.timeoutMs   give up waiting this long after the rtOrigin phase began; null = wait
+  //   spec.idleMs      with no answer this long after the rtOrigin phase began, end the
+  //                    trial as paused (resolves with paused: 'idle')
   //   spec.debug       anything; shown to test scripts on localhost only
   //
   // Short form for a single letter (used by the evaluation):
   //   spec.picture, spec.direction, spec.fixationFrames, spec.durationFrames, spec.timeoutMs
   //
-  // Resolves to { answer, response, correct, rtMs, timedOut, interrupted, phases, ... }.
+  // Resolves to { answer, response, correct, rtMs, timedOut, interrupted, paused, phases, ... }.
+  // paused is null, 'button' or 'idle'; a paused trial has no answer and is to be shown again.
   function runTrial(input) {
     if (aborted) return Promise.reject(new TrialAborted());
     const spec = input.phases ? input : {
@@ -321,7 +332,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
       const trial = {
         spec, stage: 'sequence', index: 0, response: null, accepting: false, interrupted: false,
         phaseStart: null, onset: null, last: null, timedOut: false, actual: [], longFrames: 0,
-        waitingForTap: false, tapped: false,
+        waitingForTap: false, tapped: false, pause: null,
       };
       active = trial;
 
@@ -369,6 +380,7 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
           rtMs: r && r.t !== null && trial.onset !== null ? r.t - trial.onset : null,
           timedOut: trial.timedOut,
           interrupted: trial.interrupted,
+          paused: trial.pause,
           phases: timing,
           timingOk: judged.every((p) => p.requested === null || p.actual === p.requested),
           fixationFramesRequested: phases[0].frames,
@@ -420,6 +432,14 @@ export function createTrialStage({ side = 'around', periodMs, ppd, around = null
             trial.response = { value: null, t: null };
             trial.timedOut = true;
             sounds.wrong();
+          }
+          if (!trial.response && trial.accepting && spec.idleMs && trial.onset !== null && t - trial.onset > spec.idleMs) {
+            trial.pause = 'idle';
+          }
+          if (trial.pause && !trial.response) {
+            draw(null);
+            finish();
+            return;
           }
           // Feedback waits for the timeline to finish, unless the last picture is held.
           const held = trial.stage === 'sequence' && phases[trial.index].frames === null && !phases[trial.index].waitForTap;

@@ -2,7 +2,7 @@
 // is the direction of the middle one. Seven blocks, each with its own flash length and
 // spacing. Kept apart from the three tests of the vision evaluation.
 
-import { h, fill, button, checkField } from '../ui/dom.js';
+import { h, fill, button, checkField, selectField } from '../ui/dom.js';
 import { CONFIG } from '../config.js';
 import { VERSION } from '../version.js';
 import { display } from '../display.js';
@@ -10,7 +10,7 @@ import * as store from '../store.js';
 import { unlockAudio, sounds } from '../ui/audio.js';
 import { createTrialStage, TrialAborted } from '../ui/trial.js';
 import { letterGridPicture } from '../ui/stimuli.js';
-import { loadPrefs, calibrationNeeded, refreshWarning, checklist, answerSideField, answerLayoutFrom, soundTest } from '../ui/prep.js';
+import { loadPrefs, savePrefs, calibrationNeeded, refreshWarning, checklist, answerSideField, answerLayoutFrom, soundTest } from '../ui/prep.js';
 import { msToFrames } from '../logic/timing.js';
 import { pickDirection } from '../logic/evaluation.js';
 import {
@@ -28,10 +28,12 @@ export function crowdedView() {
   let stage = null;
   let demo = false;
   let side = 'around';
+  let startMode = CONFIG.evaluation.crowded.startDefault;
 
   async function showIntro(message) {
     const prefs = await loadPrefs();
     side = answerLayoutFrom(prefs);
+    if (prefs.crowdedStart === 'tap' || prefs.crowdedStart === 'auto') startMode = prefs.crowdedStart;
     const first = firstTest(await store.listCrowdedTests());
 
     const blocked = calibrationNeeded();
@@ -50,11 +52,15 @@ export function crowdedView() {
         ? `Your first test is from ${formatDate(first.startedAt)}. This one will be compared with it.`
         : 'This will be your first test, so later ones are compared with it.'),
 
-      checklist(),
+      checklist(prefs.setup ? prefs.setup.glasses : null),
 
       h('h2', null, 'Options'),
       h('div', { class: 'controls' },
         answerSideField(side, (v) => { side = v; }),
+        selectField('Each flash comes', [
+          { value: 'auto', label: 'By itself, after your answer' },
+          { value: 'tap', label: 'When you tap the screen' },
+        ], startMode, (v) => { startMode = v; savePrefs({ crowdedStart: v }); }),
         checkField('Short try-out (not saved)', demo, (v) => { demo = v; }),
       ),
       soundTest(),
@@ -85,6 +91,10 @@ export function crowdedView() {
     const earlier = await store.listCrowdedTests();
     const startedAt = new Date().toISOString();
     const blankFrames = msToFrames(c.preBlankMs, hz);
+    const byTap = startMode === 'tap';
+    const ready = byTap
+      ? { name: 'ready', picture: 'fixation', frames: null, waitForTap: true }
+      : { name: 'ready', picture: 'fixation', frames: msToFrames(c.autoRingMs, hz) };
     const done = [];
     let stopped = false;
 
@@ -110,7 +120,8 @@ export function crowdedView() {
         await stage.showCard(k === 0 ? {
           title: `${label}: warm-up`,
           lines: [
-            'Look at the small ring. Tap anywhere on the screen when you are ready.',
+            byTap ? 'Look at the small ring. Tap anywhere on the screen when you are ready.'
+              : 'Look at the small ring. It shows for a moment, then the letters flash by themselves.',
             'A block of letters flashes. Which way does the open side of the middle E point? Tap that arrow. The letters around it do not count.',
             'There is no time limit for the answer. The letters get smaller after two right answers in a row and larger after a mistake. When you cannot tell, guess.',
           ],
@@ -118,7 +129,8 @@ export function crowdedView() {
         } : {
           title: `${label}: flash of ${spec.ms} ms, letters ${GAP_WORDS[spec.gap]}`,
           lines: [
-            'The same task: tap the screen, then say which way the middle E points.',
+            byTap ? 'The same task: tap the screen, then say which way the middle E points.'
+              : 'The same task: say which way the middle E points.',
             spec.gap === 'tight' ? 'The letters now stand closer together.' : 'The letters stand well apart again.',
             'To end here, tap Stop. The blocks you have finished are kept.',
           ],
@@ -132,10 +144,10 @@ export function crowdedView() {
           const size = currentSize(block);
           const direction = pickDirection(DIRECTIONS, history);
           const picture = letterGridPicture(size.strokePx, gridDirections(CONFIG, direction), spec.gapLetters, c.contrast);
-          stage.setProgress(`${label} · letter ${block.trials.length + 1} · tap the screen for the flash`);
+          stage.setProgress(`${label} · letter ${block.trials.length + 1}${byTap ? ' · tap the screen for the flash' : ''}`);
           const r = await stage.runTrial({
             phases: [
-              { name: 'ready', picture: 'fixation', frames: null, waitForTap: true },
+              ready,
               { name: 'blank', picture: null, frames: blankFrames },
               { name: 'letters', picture, frames: flashFrames, accepts: true, rtOrigin: true, critical: true },
             ],
@@ -194,6 +206,7 @@ export function crowdedView() {
       appVersion: VERSION,
       complete: !stopped,
       blocksPlanned: plan.length,
+      startMode,
       viewingDistanceMm: CONFIG.viewing.distanceMm,
       answerLayout: answerLayoutUsed || side,
       device: {

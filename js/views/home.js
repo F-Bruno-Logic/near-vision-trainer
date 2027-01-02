@@ -1,11 +1,67 @@
 // Home screen: status of this device, and the way in to calibration and the test bench.
 
-import { h, button, fmt } from '../ui/dom.js';
+import { h, fill, button, fmt } from '../ui/dom.js';
 import { CONFIG } from '../config.js';
 import { VERSION } from '../version.js';
 import { display } from '../display.js';
 import { updater } from '../update.js';
 import * as store from '../store.js';
+import { loadPrefs } from '../ui/prep.js';
+import { programStatus } from '../logic/program.js';
+import { scoreBar, formatDay } from './results.js';
+
+// The program at a glance: what is next, the score, and what is due.
+async function programPanel(box) {
+  const prefs = await loadPrefs();
+  const sessions = await store.listSessions();
+  const evaluations = await store.listEvaluations();
+  const paused = await store.getSessionInProgress();
+  const status = programStatus(CONFIG, {
+    sessions, evaluations, now: new Date(),
+    finished: prefs.programFinished || null, testing: Boolean(prefs.programTesting),
+  });
+  const pausedProgram = paused && paused.def && (paused.def.mode === 'program' || paused.def.mode === 'maintenance')
+    && paused.blocks && paused.blocks.length;
+
+  let line;
+  let action;
+  if (!prefs.setup) {
+    line = 'The program: one session a day at most, three a week advised, at least 25 sessions.';
+    action = h('a', { class: 'btn big primary', href: '#/setup' }, 'Set up the program');
+  } else if (pausedProgram) {
+    line = `A session is paused after round ${paused.blocks.length} of ${paused.def.exercises.length}.`;
+    action = h('a', { class: 'btn big primary', href: '#/train' }, 'Continue session');
+  } else if (status.state === 'complete') {
+    line = status.maintenance.due
+      ? 'The program is finished. A short session is due.'
+      : `The program is finished. The next short session is due from ${formatDay(status.maintenance.fromDay)}.`;
+    action = h('a', { class: `btn big ${status.maintenance.due && status.canStart.allowed ? 'primary' : ''}`.trim(), href: '#/train' }, 'Short session');
+  } else if (!status.canStart.allowed) {
+    line = `Today's session is done. Session ${status.next.number} can start tomorrow.`;
+    action = h('a', { class: 'btn big', href: '#/train' }, 'The program');
+  } else {
+    line = `Session ${status.next.number}. Level ${status.next.levelIndex + 1} of ${status.next.levelCount}: ${status.next.levelName}.`;
+    action = h('a', { class: 'btn big primary', href: '#/train' }, status.sessionsDone ? 'Start today\'s session' : 'Start the first session');
+  }
+
+  let due = null;
+  if (prefs.setup && status.evaluation.kind === 'baseline') {
+    due = h('p', { class: 'warn' }, 'Do a vision evaluation before the first session. It becomes the baseline that later ones are compared with.');
+  } else if (status.evaluation.kind === 'due') {
+    due = h('p', { class: 'note' }, `${status.evaluation.sessionsSince} sessions since your last vision evaluation: a good time for another, on a day without a session.`);
+  } else if (status.state === 'complete' && status.evaluation.sessionsSince > 0) {
+    due = h('p', { class: 'note' }, 'The program is finished: a vision evaluation now shows where you stand against your baseline.');
+  }
+
+  fill(box,
+    h('p', { class: 'program-line' }, line),
+    h('div', { class: 'actions' }, action),
+    prefs.setup ? scoreBar(status) : null,
+    status.plateau ? h('p', { class: 'note' }, 'Your results have levelled off. You can finish the program on the session screen.') : null,
+    prefs.programTesting ? h('p', { class: 'warn' }, 'Testing switch on: the one-session-a-day rule is off.') : null,
+    due,
+  );
+}
 
 export function isInstalled() {
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -36,10 +92,10 @@ function calibrationRow() {
 
 export function homeView() {
   const installed = isInstalled();
-  const trainLink = h('a', { class: 'btn big primary', href: '#/train' }, 'Training session');
-  store.getSessionInProgress().then((paused) => {
-    if (paused && paused.blocks && paused.blocks.length) trainLink.textContent = 'Continue training session';
-  }).catch(() => {});
+  const program = h('section', { class: 'program-panel' }, h('p', { class: 'note' }, 'Loading…'));
+  if (display.calibrated) {
+    programPanel(program).catch((err) => fill(program, h('p', { class: 'warn' }, `Could not read the program: ${err.message}`)));
+  }
   const storageValue = h('span', { class: 'status-value' }, 'Checking…');
   const storageRow = h('div', { class: 'status-row' }, h('span', { class: 'status-label' }, 'Saved data'), storageValue);
   store.isPersisted().then((p) => {
@@ -61,15 +117,18 @@ export function homeView() {
   });
 
   const node = h('div', { class: 'home' },
-    h('section', { class: 'actions' },
-      display.calibrated ? trainLink : h('a', { class: 'btn big primary', href: '#/calibrate' }, 'Calibrate screen'),
+    display.calibrated ? program : h('section', { class: 'actions' },
+      h('a', { class: 'btn big primary', href: '#/calibrate' }, 'Calibrate screen'),
     ),
     h('section', { class: 'actions' },
       display.calibrated ? h('a', { class: 'btn big', href: '#/evaluate' }, 'Vision evaluation') : null,
-      display.calibrated ? h('a', { class: 'btn big', href: '#/crowded' }, 'Flashed letter test') : null,
+      h('a', { class: 'btn big', href: '#/progress' }, 'Progress'),
       h('a', { class: 'btn big', href: '#/results' }, 'Results'),
     ),
     h('section', { class: 'actions' },
+      display.calibrated ? h('a', { class: 'btn', href: '#/practice' }, 'Free practice') : null,
+      display.calibrated ? h('a', { class: 'btn', href: '#/crowded' }, 'Flashed letter test') : null,
+      display.calibrated ? h('a', { class: 'btn', href: '#/setup' }, 'Program set-up') : null,
       display.calibrated ? h('a', { class: 'btn', href: '#/calibrate' }, 'Recalibrate screen') : null,
       h('a', { class: 'btn', href: '#/bench' }, 'Display test bench'),
     ),

@@ -24,6 +24,20 @@ export function collinearOffsets(oriDeg, distanceDeg) {
   ];
 }
 
+// Two neighbours side by side with the target: one each way across the bars.
+export function sideOffsets(oriDeg, distanceDeg) {
+  const b = acrossAxis(oriDeg);
+  return [
+    { xDeg: b.x * distanceDeg, yDeg: b.y * distanceDeg },
+    { xDeg: -b.x * distanceDeg, yDeg: -b.y * distanceDeg },
+  ];
+}
+
+// A cross of four neighbours: two in line with the bars, two side by side.
+export function crossOffsets(oriDeg, distanceDeg) {
+  return [...collinearOffsets(oriDeg, distanceDeg), ...sideOffsets(oriDeg, distanceDeg)];
+}
+
 // Grid steps (along the bars, across the bars) in the order they are filled.
 export const CROWD_GRID_ORDER = [
   [1, 0], [-1, 0], [0, 1], [0, -1],
@@ -59,21 +73,28 @@ export function gaborElement(cfg, { sfCpd, oriDeg, contrast, xDeg = 0, yDeg = 0 
 const scaled = (offsets, cfg, spec, contrast) => offsets.map((o) =>
   gaborElement(cfg, { sfCpd: spec.sfCpd, oriDeg: spec.oriDeg, contrast, ...o }));
 
-function flankerElements(cfg, spec) {
+// The neighbours of one layout: 'flanked' or 'flankers' gives the two in line, 'cross'
+// the four.
+function neighbourElements(cfg, spec, layout, contrast) {
   const distanceDeg = spec.flankerDistanceWavelengths / spec.sfCpd;
-  return scaled(collinearOffsets(spec.oriDeg, distanceDeg), cfg, spec, cfg.flankers.contrast);
+  const offsets = layout === 'cross' ? crossOffsets(spec.oriDeg, distanceDeg) : collinearOffsets(spec.oriDeg, distanceDeg);
+  return scaled(offsets, cfg, spec, contrast);
 }
 
-// The flash that holds the target. `arrangement` is 'alone' or 'flanked'.
-// With targetPresent false only the flankers (if any) are returned.
+// The flash that holds the target. `arrangement` is 'alone', 'flanked' (two neighbours
+// in line) or 'cross' (four neighbours).
+// With targetPresent false only the neighbours (if any) are returned.
+// pedestalContrast, when given, is a patch at the target's place in every flash; the
+// target is then that patch made stronger by targetContrast.
 export function buildStimulus(cfg, spec) {
   const { sfCpd, oriDeg, targetContrast, targetPresent = true } = spec;
-  if (spec.arrangement !== 'alone' && spec.arrangement !== 'flanked') {
+  if (!['alone', 'flanked', 'cross'].includes(spec.arrangement)) {
     throw new RangeError(`unknown arrangement: ${spec.arrangement}`);
   }
-  const elements = spec.arrangement === 'flanked' ? flankerElements(cfg, spec) : [];
-  if (targetPresent && targetContrast > 0) {
-    elements.unshift(gaborElement(cfg, { sfCpd, oriDeg, contrast: targetContrast }));
+  const elements = spec.arrangement === 'alone' ? [] : neighbourElements(cfg, spec, spec.arrangement, cfg.flankers.contrast);
+  const middle = (spec.pedestalContrast || 0) + (targetPresent ? targetContrast : 0);
+  if (middle > 0) {
+    elements.unshift(gaborElement(cfg, { sfCpd, oriDeg, contrast: middle }));
   }
   return elements;
 }
@@ -81,13 +102,13 @@ export function buildStimulus(cfg, spec) {
 // What arrives after the target (the backward mask). Nothing is ever placed on the
 // target itself.
 //   after 'flankers'  two patches where collinear flankers sit
+//   after 'cross'     four patches, two in line and two side by side
 //   after 'crowd'     the crowd around the empty middle, each patch moved sideways by a
 //                     random amount up to crowding.jitterWavelengths (rand gives 0 to 1)
 export function buildMask(cfg, spec, rand = Math.random) {
   const lambdaDeg = 1 / spec.sfCpd;
-  if (spec.after === 'flankers') {
-    const distanceDeg = spec.flankerDistanceWavelengths * lambdaDeg;
-    return scaled(collinearOffsets(spec.oriDeg, distanceDeg), cfg, spec, cfg.mask.contrast);
+  if (spec.after === 'flankers' || spec.after === 'cross') {
+    return neighbourElements(cfg, spec, spec.after, cfg.mask.contrast);
   }
   if (spec.after === 'crowd') {
     const jitterDeg = cfg.crowding.jitterWavelengths * lambdaDeg;

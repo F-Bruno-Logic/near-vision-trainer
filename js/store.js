@@ -166,3 +166,59 @@ export async function isPersisted() {
     return null;
   }
 }
+
+// --- backup ----------------------------------------------------------------------------
+
+// Everything that is saved: { settings: { key: value }, evaluations: [...], sessions: [...] }.
+export async function exportAll() {
+  const db = await open();
+  if (!db) {
+    return {
+      settings: Object.fromEntries(memory.settings),
+      evaluations: [...memory.evaluations.values()],
+      sessions: [...memory.sessions.values()],
+    };
+  }
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([SETTINGS, EVALUATIONS, SESSIONS], 'readonly');
+    const keys = tx.objectStore(SETTINGS).getAllKeys();
+    const values = tx.objectStore(SETTINGS).getAll();
+    const evaluations = tx.objectStore(EVALUATIONS).getAll();
+    const sessions = tx.objectStore(SESSIONS).getAll();
+    tx.oncomplete = () => {
+      const settings = {};
+      keys.result.forEach((key, i) => { settings[String(key)] = values.result[i]; });
+      resolve({ settings, evaluations: evaluations.result, sessions: sessions.result });
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+// Replace everything that is saved with the contents of a backup. All or nothing.
+export async function importAll(data) {
+  const db = await open();
+  if (!db) {
+    memory.settings = new Map(Object.entries(data.settings));
+    memory.evaluations = new Map(data.evaluations.map((r) => [r.id, r]));
+    memory.sessions = new Map(data.sessions.map((r) => [r.id, r]));
+    memory.nextId = Math.max(0, ...data.evaluations.map((r) => r.id || 0), ...data.sessions.map((r) => r.id || 0)) + 1;
+    return;
+  }
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction([SETTINGS, EVALUATIONS, SESSIONS], 'readwrite');
+    const settings = tx.objectStore(SETTINGS);
+    const evaluations = tx.objectStore(EVALUATIONS);
+    const sessions = tx.objectStore(SESSIONS);
+    settings.clear();
+    evaluations.clear();
+    sessions.clear();
+    for (const [key, value] of Object.entries(data.settings)) settings.put(value, key);
+    // A record without an id gets a new one.
+    for (const r of data.evaluations) evaluations.put(r);
+    for (const r of data.sessions) sessions.put(r);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('The backup could not be put back'));
+  });
+}

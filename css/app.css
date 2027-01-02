@@ -490,3 +490,43 @@ canvas.stim {
 .session summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
 .session-summary .table td, .session-summary .table th { vertical-align: top; }
 .session-summary .table .note { margin: 2px 0 0; }
+
+/* --- The program: score bar, panel on the home screen ------------------------------- */
+.program-panel { margin: 4px 0 8px; }
+.program-line { font-size: 18px; font-weight: 600; margin: 4px 0 10px; }
+.score { margin: 10px 0; }
+.score-track {
+  height: 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.score-fill { height: 100%; background: var(--primary); }
+.score-line { font-size: 18px; font-weight: 600; }
+.bad-text { color: var(--bad); font-weight: 600; }
+
+/* --- Progress: charts, wide measures, reminders, backup ----------------------------- */
+.measure.wide { flex: 1 1 100%; max-width: none; margin: 12px 0; }
+.chart { display: block; width: 100%; max-width: 640px; height: auto; margin: 6px 0; }
+.chart-grid { stroke: var(--line); stroke-width: 1; opacity: 0.55; }
+.chart-ref { stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.chart-line { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--primary); }
+.chart-tick { font-size: 13px; fill: var(--ink-soft); font-family: inherit; }
+.controls.days { gap: 4px 18px; }
+.time-input {
+  font: inherit;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--button);
+  color: var(--ink);
+  max-width: 180px;
+}
+.file-input { display: none; }
+.choices { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
+.field-slot { display: flex; align-items: flex-end; }
+.testing-switch { margin-top: 28px; }
+.trial-pause { margin-left: 8px; }

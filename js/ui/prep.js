@@ -35,11 +35,26 @@ export function refreshWarning() {
     `The screen is refreshing at ${fmt(display.refresh.hz, 1)} Hz, not ${CONFIG.display.expectedRefreshHz}. On an iPad, turn off Low Power Mode before you start.`);
 }
 
-export function checklist() {
+// What to do about glasses, from the answer given at set-up. ORIGINAL in substance:
+// reading glasses off, distance glasses on, no bifocals or multifocals.
+export const GLASSES = [
+  { value: 'none', label: 'No glasses', line: 'No glasses needed. If you ever use reading glasses, leave them off.' },
+  { value: 'reading', label: 'Reading glasses only', line: 'Take off your reading glasses.' },
+  { value: 'distance', label: 'Distance glasses only', line: 'Keep your distance glasses on.' },
+  { value: 'both', label: 'Two pairs: distance and reading', line: 'Wear your distance glasses, not your reading glasses.' },
+  { value: 'multifocal', label: 'Bifocals or multifocals', line: 'Bifocals or multifocals: look through the distance part, or wear a distance-only pair if you have one.' },
+];
+
+export function glassesLine(value) {
+  const found = GLASSES.find((g) => g.value === value);
+  return found ? found.line : 'Take off reading glasses. Distance glasses, if you wear them, stay on.';
+}
+
+export function checklist(glasses = null) {
   return [
     h('h2', null, 'Before you start'),
     h('ul', { class: 'checks' },
-      h('li', null, 'Take off reading glasses. Distance glasses, if you wear them, stay on.'),
+      h('li', null, glassesLine(glasses)),
       h('li', null, 'Hold the screen 40 cm from your eyes. A 40 cm string or ruler helps. Keep that distance throughout.'),
       h('li', null, 'Dim the room, and avoid reflections on the screen.'),
       h('li', null, 'True Tone, Night Shift, Low Power Mode and auto-brightness off.'),

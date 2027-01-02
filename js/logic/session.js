@@ -22,6 +22,42 @@ export function totalTrials(exercises) {
   return exercises.reduce((sum, e) => sum + e.trials, 0);
 }
 
+// The six combinations that existed before the kinds were listed keep their names, so
+// that results saved under them still line up.
+const EARLIER_IDS = {
+  'alone|yesno': 'gabor-yesno',
+  'alone|interval': 'gabor-interval',
+  'flanked|interval': 'gabor-flanked',
+  'then-crowd|yesno': 'gabor-then-crowd',
+  'then-flankers|interval': 'gabor-then-flankers',
+  'flanked-then-flankers|interval': 'gabor-flanked-then-flankers',
+};
+
+// The answers a kind of patch exercise can take.
+export function responsesFor(cfg, type) {
+  const t = cfg.training.types[type];
+  if (!t) throw new RangeError(`unknown kind of exercise: ${type}`);
+  return t.responses || ['interval', 'yesno'];
+}
+
+// One patch exercise: a kind, how it is answered, and how many trials.
+export function exerciseFor(cfg, type, response, trials = cfg.training.singleTrials) {
+  if (!responsesFor(cfg, type).includes(response)) {
+    throw new RangeError(`${type} cannot be answered by ${response}`);
+  }
+  const t = cfg.training.types[type];
+  const id = t.task === 'stronger' ? 'gabor-stronger' : (EARLIER_IDS[`${type}|${response}`] || `gabor-${type}-${response}`);
+  const out = { id, type, kind: 'gabor', adapts: 'contrast', response, arrangement: t.arrangement, after: t.after, trials };
+  if (t.task) out.task = t.task;
+  return out;
+}
+
+// Every patch exercise there is: each kind with each answer it can take.
+export function allPatchExercises(cfg, trials) {
+  return Object.keys(cfg.training.types).flatMap((type) =>
+    responsesFor(cfg, type).map((response) => exerciseFor(cfg, type, response, trials)));
+}
+
 // The settings that stay fixed within a session.
 export function defaultPlan(cfg) {
   return { ...cfg.training.defaults };
@@ -85,7 +121,9 @@ export function paramSignature(cfg, exercise, plan) {
     `shape=${g.sigmaWavelengths.toFixed(3)}x${g.cutoffSigmas.toFixed(3)}`,
     `sf=${plan.sfCpd}`, `ori=${plan.oriDeg}`, `targetMs=${plan.targetMs}`,
   ];
-  if (exercise.arrangement === 'flanked' || exercise.after === 'flankers') parts.push(`dist=${plan.flankerDistanceWavelengths}`);
+  const neighbours = (x) => x === 'flanked' || x === 'flankers' || x === 'cross';
+  if (neighbours(exercise.arrangement) || neighbours(exercise.after)) parts.push(`dist=${plan.flankerDistanceWavelengths}`);
+  if (exercise.task === 'stronger') parts.push(`ped=${cfg.training.stronger.pedestalContrast}`);
   if (exercise.after === 'crowd') parts.push(`crowd=${plan.crowdCount}`);
   if (exercise.after) {
     parts.push(`delayMs=${plan.maskDelayMs}`);
@@ -95,8 +133,12 @@ export function paramSignature(cfg, exercise, plan) {
 }
 
 // What the staircase value means for this exercise.
+//   logMar        letter size
+//   logContrast   log10 of the contrast of the letter or patch
+//   logIncrement  log10 of how much stronger the stronger patch is ("which was stronger")
 export function levelUnit(exercise) {
-  return exercise.adapts === 'size' ? 'logMar' : 'logContrast';
+  if (exercise.adapts === 'size') return 'logMar';
+  return exercise.task === 'stronger' ? 'logIncrement' : 'logContrast';
 }
 
 // Staircase options for one block. The block has a fixed number of trials, so the
@@ -133,11 +175,14 @@ export function blockStaircaseOptions(cfg, exercise, ppd, { previous = null } = 
   }
 
   const letter = exercise.kind === 'letter';
+  const stronger = exercise.task === 'stronger';
   const unit = t.contrast.smallStepLog;
   const floor = letter ? t.letters.fadingMinContrast : cfg.gabor.contrastFloor;
-  const startContrast = letter ? t.letters.fadingStartContrast : t.contrast.startContrast;
+  const startContrast = letter ? t.letters.fadingStartContrast : stronger ? t.stronger.startIncrement : t.contrast.startContrast;
+  // The stronger patch is the weaker one plus the difference, and cannot pass 100%.
+  const ceiling = stronger ? Math.min(t.contrast.maxContrast, 1 - t.stronger.pedestalContrast) : t.contrast.maxContrast;
   const minIndex = Math.ceil(Math.log10(floor) / unit - 1e-9);
-  const maxIndex = Math.floor(Math.log10(t.contrast.maxContrast) / unit + 1e-9);
+  const maxIndex = Math.floor(Math.log10(ceiling) / unit + 1e-9);
   const start = previous === null ? Math.log10(startContrast) : previous + t.carryOver.contrastEasierLog;
   return {
     ...base,
@@ -245,8 +290,10 @@ export function trialPhases(cfg, exercise, plan, hz, trial) {
     name, show, frames, target: false, marks: false, label: null, click: false, accepts: false, rtOrigin: false, critical: false, ...extra,
   });
   const phase = (name, show, ms, extra) => phaseOf(name, show, msToFrames(ms, hz), extra);
+  // The ring's length can be set for the session (the pace setting of the program).
+  const ringMs = Number.isFinite(plan.fixationMs) ? plan.fixationMs : t.fixationMs;
   const phases = [
-    phase('fixation', 'fixation', t.fixationMs),
+    phase('fixation', 'fixation', ringMs),
     phase('blank', 'blank', preStimulusMs(cfg, trial)),
   ];
 
@@ -290,6 +337,16 @@ export function applyAnswer(cfg, staircase, exercise, trial, response) {
   const correct = response !== null && response === answerFor(exercise, trial);
   recordResponse(staircase, correct);
   return correct;
+}
+
+// The kind of a patch exercise, also for the exercises of the standard session, which
+// do not carry it.
+export function typeOf(cfg, exercise) {
+  if (exercise.kind !== 'gabor') return null;
+  if (exercise.type) return exercise.type;
+  const found = Object.entries(cfg.training.types).find(([, t]) =>
+    t.arrangement === exercise.arrangement && t.after === exercise.after && (t.task || null) === (exercise.task || null));
+  return found ? found[0] : null;
 }
 
 // --- Practice before an exercise that is new to the user -------------------------------
@@ -381,6 +438,25 @@ export function findCarryOver(sessions, signature) {
     if (block && block.result) {
       if (block.result.value !== null && block.result.value !== undefined) return block.result.value;
       if (block.result.lastValue !== null && block.result.lastValue !== undefined) return block.result.lastValue;
+    }
+  }
+  return null;
+}
+
+// The level last reached in the same kind of round in the program, whatever its
+// settings were: first a round answered the same way, else the same kind answered the
+// other way. Null if there is none. `sessions`: the program's finished sessions.
+export function findKindCarryOver(sessions, exercise) {
+  if (!exercise.type) return null;
+  const unit = levelUnit(exercise);
+  const done = sessions
+    .filter((s) => s.complete)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const level = (block) => (block.result.value ?? block.result.lastValue ?? null);
+  for (const match of [(b) => b.id === exercise.id, (b) => b.type === exercise.type]) {
+    for (const s of done) {
+      const block = (s.blocks || []).find((b) => b.result && b.result.unit === unit && !b.result.atCeiling && match(b) && level(b) !== null);
+      if (block) return level(block);
     }
   }
   return null;

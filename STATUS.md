@@ -2,6 +2,130 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Everything that was left, built in one go: the full program (version 0.5.0)
+
+### Current stage and state
+
+Frank asked for the rest to be built in one go with a single test at the end, instead of a test after each step. Plan C (more kinds of exercise), Plan D (the program: levels, sessions that adapt, pace, score) and Stage 5 (progress, backup, reminders) are built and published together as version 0.5.0. It waits for **one** iPad test, on a fresh day. Open choices were settled as labelled assumptions (listed below) instead of being asked one by one.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 179 pass, 0 fail (`node --test`).
+
+### What was built
+
+**The home screen** now leads with the program: which session is next and at which level, one large button, the score against the target as a bar, and a line when a vision evaluation is due. Below it: Vision evaluation, Progress, Results; then Free practice, Flashed letter test, Program set-up, Recalibrate, Display test bench.
+
+**Program set-up** (asked once, before the first session): which glasses the user wears (none, reading only, distance only, two pairs, bifocals or multifocals), in our own words. The answer is used for one thing: the line about glasses in the checklist before each session. The screen also says how the program runs and to see an eye doctor about any eye condition. Year of birth and goals, which the original also asked, are left out because nothing here would use them (no age formula).
+
+**Today's session** (the Training screen):
+
+- One session a day at most. After a session the screen says so and offers Free practice and Progress instead. A paused session can be continued the same day or later.
+- A session is 8 rounds and 210 trials of striped patches (about 12 minutes). Every round of a session is answered the same way; the way alternates from session to session (First or Second, then Yes or No).
+- Five levels: Speed, Sequence, Crowding, Contrast (6 sessions each), then Consolidation until the end. Each level has its own mix of rounds and its own setting that gets harder: flash length (116, 68, 34 ms); delay of what follows the patch (150, 116, 83, 68 ms); crowd size (4, 6, 8, 11) and neighbour distance (4, 3, 2 stripe-widths); stripe width (2, 3, 4, 6, 8 cycles per degree). Consolidation uses all of them.
+- The stripe direction changes every 2 sessions (upright, level, 45 degrees, 135 degrees), and is then the only change in that session. In the other sessions one setting moves one step harder when the level of the last sessions at the present settings is at or below 4% contrast, one step back at or above 15%, and otherwise stays. The screen says what changed ("One step harder this session: a flash of 68 ms").
+- A round starts near the level last reached in the same kind of round, not from the top, so more of each round is spent near the limit.
+- Pace: five steps (Slower to Faster) that change only how long the ring shows before each trial; one step of change between sessions.
+- Pause button during a session, and the session pauses by itself after 30 seconds without an answer; the trial is shown again afterwards.
+- After each round a card with its stars (1 to 3, from how far the level moved in the round) and points. At the end: points, a 10% bonus when the session came within two days of the last one, the score bar, and the table of rounds.
+- The program ends, after at least 25 sessions, when the score reaches the target (150,000), or at 65 sessions. When results have levelled off over six sessions the screen offers to finish. After the end: a short session (4 rounds, 104 trials) no sooner than every two weeks.
+- A hidden switch at the foot of the Display test bench ("For testing") turns the one-a-day rule off.
+
+**More kinds of exercise** (Plan C). Ten kinds of patch exercise, each with First or Second and (except one) Yes or No, 19 in all, each with its own instruction card, example pictures and practice:
+
+- patch alone; patch between two neighbours; **patch among four neighbours** (a cross: two in line with the stripes, two beside them);
+- patch, then two neighbours; **patch, then four neighbours**; neighbours twice; **four neighbours twice**; patch, then a crowd; neighbours, then a crowd;
+- **which flash was stronger**: both flashes show a patch, one a little stronger (First or Second only).
+- Neighbour distances of 1.5 stripe-widths added to the choices.
+
+**Free practice** (new screen): the earlier nine-exercise session with its hand-set settings, and "Try one exercise" (any kind, either way of answering, 25 trials, not saved). Nothing here counts towards the program or is limited to once a day.
+
+**Progress** (new screen): where the program stands; a chart of the level of each session and one of its points; each of the three evaluation measures against the baseline, in words and as a chart from the second evaluation on; the history by month (day, session, minutes, right answers, stars, points); reminders; backup. No "vision age": change from baseline only.
+
+**Reminders:** choose days and a time; the app makes a calendar file (`.ics`) with a weekly entry and an alert, handed to the iPad's share sheet (or downloaded on a computer). Nothing is sent from the app and there is no push server.
+
+**Backup:** "Save a backup file" writes everything (calibration, settings, evaluations, flashed letter tests, sessions) to one file; "Put a backup back" checks the file, asks, and replaces everything, all or nothing.
+
+**Flashed letter test:** each flash now comes by itself after the answer (a ring for 0.7 s, then the flash). Frank found tap-then-answer cumbersome. The tap, which is the published method, is still there as a choice on the test's screen, and each saved test records which was used.
+
+**Results screen:** a session of the program shows its number, level, points, bonus, what changed and the stars of each round. Sessions are labelled Session n, Short session n or Free practice.
+
+### Assumptions added (with the config key in `js/config.js`)
+
+Published or from the original, not assumptions: 25 sessions at least (`program.minSessions`), about 3 a week, one a day; direction changes every 2 sessions (`program.orientationEverySessions`); a setting advances on a contrast criterion; 210 trials a session; five pace steps changing only the pause; pause after 30 s (`program.idlePauseMs`); stars from the movement of the level; bonus of 10% within two days (`program.score.bonusShare`, `bonusWithinDays`); about two short sessions a month afterwards; five levels with these names in this order.
+
+Assumptions, each labelled in the file:
+
+- `program.maxSessions` 65; `program.rounds` 8.
+- `program.responses`: the way of answering alternates by session.
+- `program.orientationOrder`: 0, 90, 45, 135 degrees.
+- `program.start`: the settings of session 1 (2 cycles per degree, 116 ms, delay 150 ms, distance 4, crowd 4).
+- `program.levels`: 6 sessions per level, which rounds each level holds, and which setting each level makes harder, with the steps.
+- `program.advanceAtContrast` 0.04 and `program.easeAtContrast` 0.15, judged on the mean level of the sessions at the present settings (at most the last two, so both ways of answering count).
+- `program.kindCarryOverEasierLog` 0.1: where a round starts when the same settings have not been met before.
+- `program.pace.steps`: ring for 1000, 700, 400, 250, 150 ms; start at Medium.
+- `program.score`: 10 points for a right answer plus 2 for every 0.1 log unit of contrast below 100% (`basePoints`, `pointsPerStep`); stars at 0.1 and 0.3 log units of movement (`starsTwoLog`, `starsThreeLog`); target 6,000 a session times 25 (`targetPerSession`). The original's formula is not known.
+- `program.plateau`: 6 sessions, less than 0.05 log units of gain, no step harder among them.
+- `program.evaluationEverySessions` 6.
+- `program.maintenance`: 14 days apart at least, 4 rounds, 104 trials.
+- `reminders`: Monday, Wednesday, Friday at 19:00 to begin with; a 15-minute entry.
+- `training.types`: the ten kinds; `training.stronger` (weaker patch at 20% contrast, starting difference 20%); `training.singleTrials` 25; `flankers.distancesWavelengths` now 1.5, 2, 3, 4; the cross uses the same distance for all four neighbours.
+- `evaluation.crowded.startDefault` 'auto' and `autoRingMs` 700.
+
+Not built, on purpose: the eleventh combination found in the original (not identified well enough to rebuild); letter exercises inside program sessions (the program's sessions are patches only, as in the 2014 paper; letters stay in Free practice and the evaluations); moving or game-style targets (Frank's rule); a vision age.
+
+Sessions done before this version were free practice and do not count towards the program; they stay on the Results screen and in the history.
+
+### Checks run
+
+- `node --test`: 179 pass, 0 fail. New tests cover: every kind of exercise and its name; the cross layout; the stronger-flash exercise; timelines and settings signatures; pace changing only the ring; days and the one-a-day rule with the testing switch; levels and the alternating way of answering; 8 rounds and 210 trials; the direction change as the only change of its session; a step harder, a step back, the end of a ladder, and both ways of answering counting towards a step; delays that cannot follow the flash never chosen; whole programs for strong to weak viewers staying within what the app can show; points, stars, bonus; the end at the target, at 65 sessions and by choice; the levelling-off rule; when an evaluation is due; upkeep sessions; where a round starts; backup files (round trip and every refusal); the calendar file (days, local time, folded lines); the progress figures and chart arithmetic.
+- **A whole program played quickly** in a hidden desktop browser at the iPad's screen size, signed out, fresh profile. The sessions were worked out by the app's own logic for a simulated viewer and saved; the screens were read after each stage:
+  - A strong viewer: 25 sessions, every one 210 trials, through all five levels; flash 116 to 34 ms by session 4, delay 150 to 83 ms, crowd 4 to 8, distance 4 to 3, stripes 2 to 6 cycles per degree; direction changed every 2 sessions and was the only change then; ended at session 25 with 179,000 points against the target of 150,000; then two upkeep sessions of 104 trials.
+  - A weak viewer (about 10% contrast, no gain): no step harder in 27 sessions, 130,000 points; the levelling-off offer appeared; declining left the program running; accepting finished it and the next short session was offered from 14 days later.
+  - Home, Today's session, Progress, Results and Set-up read correctly at each stage: before set-up, first session, evaluation due after 7 sessions, after 24 sessions, finished, upkeep due and not due. The five charts drew with the right number of points. No sideways scrolling.
+  - Reminders: "Choose at least one day" with none ticked; with Tuesday, Thursday, Saturday at 07:30 the file held a weekly entry on those days starting the next such day at 07:30 local time, with an alert. The choice was remembered.
+  - Backup: the file held all 33 sessions and 3 evaluations (about 900 KB). After deleting 20 sessions and the preferences: a file that is not a backup was refused; declining the question changed nothing; accepting put everything back exactly (same records, same ids, same settings) and a session saved afterwards got a new id.
+- **Two real sessions, flash by flash**, in the same kind of browser with a simulated viewer:
+  - Session 1 (First or Second, Fast pace): the Pause button paused and repeated the trial; not answering paused it after 30.0 s; Stop after round 2 kept the session; Home and the session screen offered Continue; after reloading, it continued at round 3 and finished. 210 trials, 169 right, 9 min 47 s, practice before each new kind of round only, a card with stars and points after each round, 6,486 points.
+  - The same day: Home said the session was done; the session screen had no Start button. With the testing switch on, session 2 was offered: Yes or No, "One step harder this session: a flash of 68 ms", pace choices one step either side.
+  - Session 2 (Yes or No, Faster pace): 210 trials, 164 right, 5 min 34 s; each round started at 4 to 5% contrast (carried from session 1) instead of 32%; stars 1 to 3; 6,560 points plus the 656 bonus. Session 3 then announced "New this session: level stripes" and nothing else.
+  - Flash timing in these two sessions: 4 and 3 of 210 trials differed from the requested length. Two test browsers were running at once on the desktop; earlier runs alone had none. The iPad decides.
+  - Free practice: "Patch among four neighbours" (First or Second), "Which flash was stronger", "Four neighbours twice" (Yes or No) and "Crowded E", 25 trials each, none saved; the short try-out of the nine-exercise session, not saved; a nine-exercise session stopped after exercise 1 was kept as paused without touching the program.
+  - No page errors in any run.
+- **The flashed letter test with flashes that come by themselves**, same kind of run: a stop in block 2 saved nothing; the try-out ran all seven blocks (91 letters, all flashes as requested) and saved nothing; the full test ran 183 letters in 5 min 8 s, every block ended after 8 reversals from a start of 7 pixels, and was saved with "Each flash came by itself after the answer"; 2 of the 183 flashes were one frame long (other test runs were busy on the same desktop). A second test stopped after block 3 was kept and compared with the first. The evaluation list and its baseline were untouched. No page errors.
+- Forbidden-wording scan of the app files: no hits. No network calls in the app besides the service worker's own fetch of the app's files.
+- Not checked on a desktop, and so Frank's to check: how the new kinds of round look and feel; whether the calendar file opens in the iPad's Calendar; whether the backup file saves to Files and can be put back; whether the pace steps feel different enough.
+
+### What Frank should test (one sitting, on a fresh day)
+
+1. Update to 0.5.0, do the set-up, and do session 1 of the program. Try Pause once.
+2. On the Progress screen: make the calendar file and add it to the Calendar; save a backup file to Files.
+3. A photo of the end-of-session screen.
+
+Optional, on later days: the sessions simply continue, one a day. A vision evaluation with the present settings on a day without a session would make a cleaner baseline than the one of 1 January (done before the ring and the buttons around the picture).
+
+### Open questions
+
+For Frank:
+
+- Does a session of patches only (no letters) match his memory of the original's sessions? Letters are in Free practice and the evaluations only.
+- Are 210 trials in about 12 minutes the right length?
+- The score, stars and target are our own arithmetic. Does the target bar feel about right after a few sessions?
+- Still open from before: the Surface Book model; the Letter E bench tab; the home-screen refresh reading.
+
+For the research chat:
+
+- How many sessions the original spent at each level, and what exactly moved a setting on (the "contrast criterion").
+- The original's score and target formula, and its star rule.
+- Whether letter tasks were part of ordinary sessions.
+- The contrast of the letters in the flashed letter test (black or 29%).
+
+### Known issues and limits
+
+- The weak simulated viewer never moved a setting in 27 sessions: the criterion of 4% may be strict for some eyes. It is one number (`program.advanceAtContrast`).
+- A backup replaces everything; there is no merging of two devices.
+- The reminder is a calendar entry. Changing the days means deleting the old entry in the Calendar and making a new file.
+- The first flashed letter test (1 January, 8:06 PM) was a tired reading after three sessions; it can be deleted on the Results screen and redone.
+
 ## 2027-01-01: Plan B built: flashed crowded-letter test (version 0.3.6)
 
 ### Current stage and state

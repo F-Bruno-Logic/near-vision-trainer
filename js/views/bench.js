@@ -1,6 +1,7 @@
 // Display test bench: four panels for checking that stimuli are drawn correctly.
 
-import { h, fill } from '../ui/dom.js';
+import { h, fill, checkField } from '../ui/dom.js';
+import { loadPrefs, savePrefs } from '../ui/prep.js';
 import { CONFIG } from '../config.js';
 import { display } from '../display.js';
 import { pixelsPanel } from './bench-pixels.js';
@@ -62,6 +63,16 @@ export function benchView() {
     fill(body, tab.make(state));
   }
 
+  // For testing only, and out of the way on purpose: lets more than one session of the
+  // program be done in a day.
+  const testing = h('details', { class: 'prep testing-switch' }, h('summary', null, 'For testing'));
+  loadPrefs().then((prefs) => {
+    testing.append(
+      checkField('Allow more than one program session a day', Boolean(prefs.programTesting), (v) => { savePrefs({ programTesting: v }); }),
+      h('p', { class: 'note' }, 'Leave this off for real training: the program is built on one session a day at most.'),
+    );
+  }).catch(() => {});
+
   const node = h('div', { class: 'bench' },
     display.calibrated ? null : h('p', { class: 'warn' },
       'This screen is not calibrated yet, so every size here is only a rough guess. ',
@@ -80,6 +91,7 @@ export function benchView() {
     ),
     tabBar,
     body,
+    testing,
   );
   show(state.tab);
   return { node };

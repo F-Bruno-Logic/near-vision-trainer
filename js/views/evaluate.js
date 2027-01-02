@@ -47,7 +47,7 @@ export function evaluateView() {
         ? `Your baseline is from ${formatDate(baseline.startedAt)}. This evaluation will be compared with it.`
         : 'This will be your first evaluation, so it becomes your baseline.'),
 
-      checklist(),
+      checklist(prefs.setup ? prefs.setup.glasses : null),
 
       h('h2', null, 'Options'),
       h('div', { class: 'controls' },
