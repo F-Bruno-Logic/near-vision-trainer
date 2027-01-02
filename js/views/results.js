@@ -118,6 +118,16 @@ function duration(ms) {
   return `${Math.floor(total / 60)} min ${total % 60} s`;
 }
 
+// The pauses around the flashes, for sessions that recorded a random wait.
+function waitLine(record) {
+  const t = record.settings && record.settings.training;
+  if (!t || !Array.isArray(t.preStimulusWaitMs)) return null;
+  const [min, max] = t.preStimulusWaitMs;
+  return h('p', { class: 'note' },
+    `Before each flash: ${t.preStimulusBlankMs} ms of plain grey plus a random wait of ${min} to ${max} ms. `
+    + `Between the two flashes of a First or Second trial: ${t.intervalGapMs} ms.`);
+}
+
 // The blank between the patch and what follows it: frames asked for, and frames shown.
 function maskLine(record) {
   const blocks = record.blocks.filter((b) => b.mask);
@@ -162,6 +172,7 @@ export function sessionSummary(record) {
       ? `Flash timing: ${late} of ${allTrials.length} trials had a flash that differed from the requested length.`
       : `Flash timing: all ${allTrials.length} trials ran as requested.`),
     maskLine(record),
+    waitLine(record),
     h('p', { class: 'note' }, `Settings: ${describePlan(record.plan)}.`),
     earlierPatches(record) ? h('p', { class: 'note' },
       'Made before version 0.3.3, when the striped patches were wider, the cover exercises were different and Yes/No had fewer empty trials. Its patch levels are not like for like with later sessions.') : null,

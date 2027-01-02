@@ -177,55 +177,56 @@ test('right answers', () => {
 });
 
 test('timeline of a letter trial at 60 Hz', () => {
-  const p = s.trialPhases(CONFIG, byId('e-size'), PLAN, 60, { direction: 'up' });
-  assert.deepEqual(p.map((x) => [x.show, x.frames]), [['fixation', 24], ['blank', 9], ['letter', 15]]);
+  const p = s.trialPhases(CONFIG, byId('e-size'), PLAN, 60, { waitMs: 500, direction: 'up' });
+  assert.deepEqual(p.map((x) => [x.show, x.frames]), [['fixation', 24], ['blank', 48], ['letter', 15]]);
   assert.ok(p[2].accepts && p[2].rtOrigin);
   assert.ok(!p.some((x) => x.marks));
 });
 
 test('timeline of a yes-or-no Gabor trial: published 116 ms is 7 frames', () => {
-  const p = s.trialPhases(CONFIG, byId('gabor-yesno'), PLAN, 60, { present: false });
-  assert.deepEqual(p.map((x) => [x.show, x.frames]), [['fixation', 24], ['blank', 9], ['stimulus', 7]]);
+  const p = s.trialPhases(CONFIG, byId('gabor-yesno'), PLAN, 60, { waitMs: 500, present: false });
+  assert.deepEqual(p.map((x) => [x.show, x.frames]), [['fixation', 24], ['blank', 48], ['stimulus', 7]]);
   assert.equal(p[2].target, false);
   assert.ok(p[2].marks && p[2].click && p[2].accepts);
-  assert.equal(s.trialPhases(CONFIG, byId('gabor-yesno'), PLAN, 60, { present: true })[2].target, true);
+  assert.equal(s.trialPhases(CONFIG, byId('gabor-yesno'), PLAN, 60, { waitMs: 500, present: true })[2].target, true);
 });
 
 test('timeline of a first-or-second trial: target in one flash only, answer after the second starts', () => {
   const ex = byId('gabor-flanked');
-  const p = s.trialPhases(CONFIG, ex, PLAN, 60, { interval: 2 });
+  const p = s.trialPhases(CONFIG, ex, PLAN, 60, { waitMs: 500, interval: 2 });
   assert.deepEqual(p.map((x) => x.show), ['fixation', 'blank', 'stimulus', 'blank', 'stimulus']);
-  assert.deepEqual(p.map((x) => x.frames), [24, 9, 7, 36, 7]);
+  // Ring 400 ms; blank 300 ms plus this trial's 500 ms wait; 800 ms between the flashes.
+  assert.deepEqual(p.map((x) => x.frames), [24, 48, 7, 48, 7]);
   assert.deepEqual([p[2].target, p[4].target], [false, true]);
   assert.deepEqual([p[2].label, p[4].label], ['1', '2']);
   assert.deepEqual([p[2].accepts, p[4].accepts], [false, true]);
   assert.equal(p[3].marks, false);
-  const other = s.trialPhases(CONFIG, ex, PLAN, 60, { interval: 1 });
+  const other = s.trialPhases(CONFIG, ex, PLAN, 60, { waitMs: 500, interval: 1 });
   assert.deepEqual([other[2].target, other[4].target], [true, false]);
 });
 
 test('timeline with late neighbours: the delay is counted from the start of the target', () => {
   const ex = byId('gabor-then-flankers');
-  const p = s.trialPhases(CONFIG, ex, PLAN, 60, { interval: 1 });
+  const p = s.trialPhases(CONFIG, ex, PLAN, 60, { waitMs: 500, interval: 1 });
   assert.deepEqual(p.map((x) => x.show),
     ['fixation', 'blank', 'stimulus', 'blank', 'mask', 'blank', 'stimulus', 'blank', 'mask']);
   // 116 ms target = 7 frames; mask 150 ms after its start = frame 9; so 2 blank frames.
   assert.deepEqual(p.slice(2, 5).map((x) => x.frames), [7, 2, 7]);
-  const fast = s.trialPhases(CONFIG, ex, { ...PLAN, targetMs: 34, maskDelayMs: 68 }, 60, { interval: 1 });
+  const fast = s.trialPhases(CONFIG, ex, { ...PLAN, targetMs: 34, maskDelayMs: 68 }, 60, { waitMs: 500, interval: 1 });
   assert.deepEqual(fast.slice(2, 5).map((x) => x.frames), [2, 2, 2]);
   // Both flashes get the mask; the target is in one only; marks stay up throughout.
   assert.equal(p.filter((x) => x.show === 'mask').length, 2);
   assert.deepEqual(p.filter((x) => x.show === 'stimulus').map((x) => x.target), [true, false]);
   assert.ok(p.slice(2, 5).every((x) => x.marks));
-  near(s.phasesMs(p, 60), (24 + 9 + 16 + 36 + 16) * 1000 / 60, 1e-6);
+  near(s.phasesMs(p, 60), (24 + 48 + 16 + 48 + 16) * 1000 / 60, 1e-6);
   // Start of target to start of mask is the delay asked for, in every published pairing.
   for (const targetMs of CONFIG.timing.targetMs) {
     for (const maskDelayMs of CONFIG.timing.maskDelayMs) {
       if (maskDelayMs < targetMs) {
-        assert.throws(() => s.trialPhases(CONFIG, ex, { ...PLAN, targetMs, maskDelayMs }, 60, { interval: 1 }), RangeError);
+        assert.throws(() => s.trialPhases(CONFIG, ex, { ...PLAN, targetMs, maskDelayMs }, 60, { waitMs: 500, interval: 1 }), RangeError);
         continue;
       }
-      const q = s.trialPhases(CONFIG, ex, { ...PLAN, targetMs, maskDelayMs }, 60, { interval: 1 });
+      const q = s.trialPhases(CONFIG, ex, { ...PLAN, targetMs, maskDelayMs }, 60, { waitMs: 500, interval: 1 });
       const t0 = q.findIndex((x) => x.name === 'first-target');
       const m0 = q.findIndex((x) => x.name === 'first-mask');
       const between = q.slice(t0, m0).reduce((sum, x) => sum + x.frames, 0);
@@ -235,15 +236,15 @@ test('timeline with late neighbours: the delay is counted from the start of the 
 });
 
 test('a delay equal to the target leaves no blank: the mask follows at once', () => {
-  const p = s.trialPhases(CONFIG, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 116 }, 60, { interval: 2 });
+  const p = s.trialPhases(CONFIG, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 116 }, 60, { waitMs: 500, interval: 2 });
   assert.deepEqual(p.map((x) => x.show), ['fixation', 'blank', 'stimulus', 'mask', 'blank', 'stimulus', 'mask']);
   assert.ok(p.every((x) => x.frames >= 1));
 });
 
 test('a delay shorter than the target never reaches the screen', () => {
   // The timeline refuses it outright; no phase is quietly made one frame long.
-  assert.throws(() => s.trialPhases(CONFIG, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 83 }, 60, { interval: 2 }), RangeError);
-  assert.throws(() => s.trialPhases(CONFIG, byId('gabor-then-crowd'), { ...PLAN, targetMs: 116, maskDelayMs: 68 }, 60, { present: true }), RangeError);
+  assert.throws(() => s.trialPhases(CONFIG, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 83 }, 60, { waitMs: 500, interval: 2 }), RangeError);
+  assert.throws(() => s.trialPhases(CONFIG, byId('gabor-then-crowd'), { ...PLAN, targetMs: 116, maskDelayMs: 68 }, 60, { waitMs: 500, present: true }), RangeError);
   // The settings cannot hold one: a saved plan with such a delay is moved to the
   // shortest delay that can be shown.
   assert.deepEqual(s.allowedMaskDelays(CONFIG, 116), [116, 150]);
@@ -258,14 +259,14 @@ test('a delay shorter than the target never reaches the screen', () => {
       const plan = s.cleanPlan(CONFIG, { ...PLAN, targetMs, maskDelayMs });
       assert.ok(plan.maskDelayMs >= plan.targetMs);
       for (const id of ['gabor-then-crowd', 'gabor-then-flankers', 'gabor-flanked-then-flankers']) {
-        assert.ok(s.trialPhases(CONFIG, byId(id), plan, 60, { interval: 1, present: true }).length > 0);
+        assert.ok(s.trialPhases(CONFIG, byId(id), plan, 60, { waitMs: 500, interval: 1, present: true }).length > 0);
       }
     }
   }
   // Counted from the end of the target instead, every delay is allowed.
   const fromEnd = { ...CONFIG, timing: { ...CONFIG.timing, maskDelayFrom: 'target-end' } };
   assert.deepEqual(s.allowedMaskDelays(fromEnd, 116), CONFIG.timing.maskDelayMs);
-  const p = s.trialPhases(fromEnd, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 68 }, 60, { interval: 1 });
+  const p = s.trialPhases(fromEnd, byId('gabor-then-flankers'), { ...PLAN, targetMs: 116, maskDelayMs: 68 }, 60, { waitMs: 500, interval: 1 });
   assert.deepEqual(p.slice(2, 5).map((x) => x.frames), [7, 4, 7]);
   assert.notEqual(s.paramSignature(fromEnd, byId('gabor-then-flankers'), PLAN), s.paramSignature(CONFIG, byId('gabor-then-flankers'), PLAN));
 });
@@ -280,7 +281,7 @@ test('the timing asked of what follows the target is put on record', () => {
 test('timeline of the crowd exercise: the crowd comes after the target, also when there is no target', () => {
   const ex = byId('gabor-then-crowd');
   for (const present of [true, false]) {
-    const p = s.trialPhases(CONFIG, ex, PLAN, 60, { present });
+    const p = s.trialPhases(CONFIG, ex, PLAN, 60, { waitMs: 500, present });
     assert.deepEqual(p.map((x) => x.show), ['fixation', 'blank', 'stimulus', 'blank', 'mask']);
     assert.equal(p[2].target, present);
     assert.ok(p[2].accepts && p[2].rtOrigin);
@@ -291,7 +292,7 @@ test('neighbours twice: flankers with the target flash, and again as the mask', 
   const ex = byId('gabor-flanked-then-flankers');
   assert.equal(ex.arrangement, 'flanked');
   assert.equal(ex.after, 'flankers');
-  const p = s.trialPhases(CONFIG, ex, PLAN, 60, { interval: 2 });
+  const p = s.trialPhases(CONFIG, ex, PLAN, 60, { waitMs: 500, interval: 2 });
   assert.deepEqual(p.filter((x) => x.show === 'stimulus').map((x) => x.target), [false, true]);
   assert.equal(p.filter((x) => x.show === 'mask').length, 2);
 });
@@ -433,9 +434,9 @@ test('session totals', () => {
 });
 
 test('only the flashes are marked as timing-critical', () => {
-  const p = s.trialPhases(CONFIG, byId('gabor-then-flankers'), PLAN, 60, { interval: 1 });
+  const p = s.trialPhases(CONFIG, byId('gabor-then-flankers'), PLAN, 60, { waitMs: 500, interval: 1 });
   assert.deepEqual(p.map((x) => x.critical), [false, false, true, true, true, false, true, true, true]);
-  const letter = s.trialPhases(CONFIG, byId('e-size'), PLAN, 60, { direction: 'up' });
+  const letter = s.trialPhases(CONFIG, byId('e-size'), PLAN, 60, { waitMs: 500, direction: 'up' });
   assert.deepEqual(letter.map((x) => x.critical), [false, false, true]);
 });
 
@@ -484,7 +485,8 @@ test('practice trials: two slow then two at real speed, both answers covered', (
     assert.deepEqual(iv.slice(0, 2).map((t) => t.interval), [1, 2]);
     assert.deepEqual(iv.slice(2).map((t) => t.interval).sort(), [1, 2]);
     const letter = s.practiceTrials(CONFIG, byId('e-size'), mulberry32(seed));
-    assert.deepEqual(letter.map((t) => Object.keys(t)), [['slow'], ['slow'], ['slow'], ['slow']]);
+    assert.deepEqual(letter.map((t) => Object.keys(t)), [['slow', 'waitMs'], ['slow', 'waitMs'], ['slow', 'waitMs'], ['slow', 'waitMs']]);
+    for (const t of [...yn, ...iv, ...letter]) assert.ok(t.waitMs >= 250 && t.waitMs <= 750);
   }
 });
 
@@ -494,7 +496,7 @@ test('practice is easy: strong, and slow for the first trials only', () => {
   assert.equal(slow.targetMs, 500);
   assert.equal(slow.sfCpd, PLAN.sfCpd);
   assert.deepEqual(s.practicePlan(CONFIG, PLAN, false), PLAN);
-  const p = s.trialPhases(CONFIG, ex, slow, 60, { interval: 1 });
+  const p = s.trialPhases(CONFIG, ex, slow, 60, { waitMs: 500, interval: 1 });
   // Half a second of target, a quarter of blank, half a second of neighbours.
   assert.deepEqual(p.slice(2, 5).map((x) => [x.show, x.frames]), [['stimulus', 30], ['blank', 15], ['mask', 30]]);
   near(10 ** s.practiceValue(CONFIG, ex, true), 0.5);
@@ -502,7 +504,7 @@ test('practice is easy: strong, and slow for the first trials only', () => {
   assert.ok(s.practiceValue(CONFIG, ex, false) >= Math.log10(CONFIG.training.contrast.startContrast) - 1e-9);
   assert.equal(s.practiceValue(CONFIG, byId('e-size'), true), 0.8);
   assert.equal(s.practiceValue(CONFIG, byId('e-contrast'), false), 0);
-  const letter = s.trialPhases(CONFIG, byId('e-size'), slow, 60, { direction: 'up' });
+  const letter = s.trialPhases(CONFIG, byId('e-size'), slow, 60, { waitMs: 500, direction: 'up' });
   assert.equal(letter[2].frames, 60);
 });
 
@@ -511,4 +513,74 @@ test('practice is passed with three of four right', () => {
   assert.equal(s.practicePassed(CONFIG, 3), true);
   assert.equal(s.practicePassed(CONFIG, 2), false);
   assert.equal(CONFIG.training.practice.maxRounds, 2);
+});
+
+test('the wait before a flash: 300 ms plus a random extra of 250 to 750 ms, about 500 on average', () => {
+  assert.equal(CONFIG.training.preStimulusBlankMs, 300);
+  assert.deepEqual(CONFIG.training.preStimulusWaitMs, [250, 750]);
+  assert.equal(CONFIG.training.intervalGapMs, 800);
+  const rand = mulberry32(5);
+  const draws = Array.from({ length: 20000 }, () => s.drawWaitMs(CONFIG, rand));
+  assert.ok(draws.every((w) => Number.isInteger(w) && w >= 250 && w <= 750));
+  near(draws.reduce((a, b) => a + b, 0) / draws.length, 500, 5);
+  // Evenly spread: about a fifth of the draws in each fifth of the range.
+  for (let k = 0; k < 5; k++) {
+    const share = draws.filter((w) => w >= 250 + 100 * k && w < 350 + 100 * k).length / draws.length;
+    near(share, 0.2, 0.02);
+  }
+  // The ends can be reached.
+  assert.equal(s.drawWaitMs(CONFIG, () => 0), 250);
+  assert.equal(s.drawWaitMs(CONFIG, () => 0.999999), 750);
+});
+
+test('every planned trial carries its own wait, and the waits differ', () => {
+  for (const ex of s.sessionExercises(CONFIG)) {
+    const plan = s.planTrials(CONFIG, ex, mulberry32(9));
+    assert.equal(plan.length, ex.trials);
+    assert.ok(plan.every((t) => t.waitMs >= 250 && t.waitMs <= 750), ex.id);
+    assert.ok(new Set(plan.map((t) => t.waitMs)).size > ex.trials / 2, ex.id);
+    // The wait does not disturb what was planned before: half and half, short runs.
+    if (ex.response === 'interval') assert.ok(Math.abs(plan.filter((t) => t.interval === 1).length - ex.trials / 2) <= 0.5);
+  }
+});
+
+test('the blank before the flash follows the trial\'s wait, in whole frames', () => {
+  const ex = byId('gabor-yesno');
+  const frames = (waitMs) => s.trialPhases(CONFIG, ex, PLAN, 60, { present: true, waitMs })[1].frames;
+  assert.equal(frames(250), 33); // 550 ms
+  assert.equal(frames(500), 48); // 800 ms
+  assert.equal(frames(750), 63); // 1050 ms
+  assert.equal(frames(0), 18);   // the fixed 300 ms alone
+  assert.equal(s.preStimulusMs(CONFIG, { waitMs: 417 }), 717);
+  // Only the blank changes with the wait; the ring and the flash do not.
+  const a = s.trialPhases(CONFIG, ex, PLAN, 60, { present: true, waitMs: 250 });
+  const b = s.trialPhases(CONFIG, ex, PLAN, 60, { present: true, waitMs: 750 });
+  assert.deepEqual([a[0].frames, a[2].frames], [b[0].frames, b[2].frames]);
+  assert.equal(a[1].critical, false);
+  // In a first-or-second trial the wait comes once, before the first flash; the pause
+  // between the flashes is fixed.
+  const two = (waitMs) => s.trialPhases(CONFIG, byId('gabor-interval'), PLAN, 60, { interval: 1, waitMs }).map((x) => x.frames);
+  assert.deepEqual(two(250), [24, 33, 7, 48, 7]);
+  assert.deepEqual(two(750), [24, 63, 7, 48, 7]);
+});
+
+test('a trial without its wait is refused, not given a default', () => {
+  const ex = byId('gabor-yesno');
+  assert.throws(() => s.trialPhases(CONFIG, ex, PLAN, 60, { present: true }), RangeError);
+  assert.throws(() => s.trialPhases(CONFIG, ex, PLAN, 60, { present: true, waitMs: -1 }), RangeError);
+  assert.throws(() => s.trialPhases(CONFIG, ex, PLAN, 60, { present: true, waitMs: NaN }), RangeError);
+  assert.throws(() => s.preStimulusMs(CONFIG, undefined), RangeError);
+});
+
+test('a session of 210 trials lasts about two and a half minutes longer than before', () => {
+  // Flash timelines only, without the answers: the average trial of each exercise.
+  let now = 0;
+  let before = 0;
+  const old = { ...CONFIG, training: { ...CONFIG.training, preStimulusBlankMs: 150, intervalGapMs: 600 } };
+  for (const ex of s.sessionExercises(CONFIG)) {
+    const trial = { present: true, interval: 1, direction: 'up' };
+    now += ex.trials * s.phasesMs(s.trialPhases(CONFIG, ex, PLAN, 60, { ...trial, waitMs: 500 }), 60);
+    before += ex.trials * s.phasesMs(s.trialPhases(old, ex, PLAN, 60, { ...trial, waitMs: 0 }), 60);
+  }
+  near((now - before) / 60000, 2.6, 0.1);
 });

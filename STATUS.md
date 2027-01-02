@@ -2,6 +2,61 @@
 
 Newest entries first. See `BUILD_BRIEF.md` for the full specification.
 
+## 2027-01-01: Plan A built: published timing around the flashes (version 0.3.5), waiting for Frank's iPad test
+
+### Current stage and state
+
+Frank approved plan A of the entry below ("Do step 1, then stop"). It is built and published as version 0.3.5 and waits for his iPad test. Plans B, C and D are not started; each needs his go-ahead.
+
+- Published site: https://f-bruno-logic.github.io/near-vision-trainer/
+- Unit tests: 131 pass, 0 fail (`node --test`).
+
+### What was built
+
+- **Blank before the flash: 300 ms** in place of 150 ms (`training.preStimulusBlankMs`).
+- **A random wait added to that blank**, drawn afresh for every trial: any length from 250 to 750 ms, each as likely as another, so 500 ms on average (`training.preStimulusWaitMs`). The whole blank is therefore 550 to 1050 ms, shown in whole frames (33 to 63 at 60 Hz).
+- **800 ms between the two flashes** of a First or Second trial, in place of 600 ms (`training.intervalGapMs`). The wait comes once, before the first flash; the pause between the flashes is fixed.
+- Applies to all nine training exercises and to their practice trials. The ring still shows for 400 ms. **The vision evaluation is unchanged**, so the baseline stays comparable.
+- Each trial stores its wait (`waitMs`) beside the frames actually shown. A trial without a wait is refused by the timeline; it is never given a default.
+- Results shows one more line for sessions made from this version on: the blank, the range of the wait and the pause between flashes. The "Flash timing" check judges the flashes, as before, not the waits.
+- Levels carry over from version 0.3.3 and 0.3.4 sessions: the patches, flashes and delays are the same, only the pauses before them changed.
+
+### Assumptions settled, changed or added (with the config key)
+
+- `training.preStimulusBlankMs`: 150 to 300. Now PUBLISHED: the 2015 paper gives 300 ms for the original's own letter test on phones, and the 2014 paper for its laboratory test. Neither gives it for the training exercises themselves.
+- `training.preStimulusWaitMs`: new, `[250, 750]`. The average of about 500 ms is PUBLISHED (2014 laboratory test, read through a summary); the spread and its even shape are an ASSUMPTION. The original's program also added a random extra to this blank; its length came from the server.
+- `training.intervalGapMs`: 600 to 800. PUBLISHED for the 2014 laboratory test (read through a summary); the 2012 study used 500 ms.
+- `training.fixationMs` (400 ms, the ring) stays an ASSUMPTION. In the original's letter test the ring stayed until the user tapped; in training its pace setting governed this pause. That belongs to plan D.
+
+### Checks run
+
+- `node --test`: 131 pass, 0 fail. New tests: the wait is a whole number from 250 to 750 ms, evenly spread, 500 on average; every planned and practice trial carries one; the blank is 33, 48 or 63 frames for waits of 250, 500 and 750 ms; in a First or Second trial the wait comes once and the pause between flashes is 48 frames; a trial without a wait is refused; a session's flash timelines add up to 2.6 minutes more than before.
+- One full simulated session (hidden desktop browser at the iPad's screen size, signed out, simulated viewer), 170 of 210:
+  - Waits stored for all 210 trials: 253 to 748 ms, mean 509 ms. Blanks shown: 33 to 63 frames, mean 48.5, none more than one frame from what was asked. Pause between flashes: 48 frames in 100 trials (49 once or twice).
+  - Time on the exercises 8 min 36 s, against 5 min 58 s for the same simulated viewer on 0.3.4: 2.6 minutes more, as worked out. (The simulated viewer answers faster than a person.)
+  - Results showed the new line. Stop and Continue, practice for the three newest exercises, the second session and the evaluation demo behaved as before. No page errors.
+- **"Flash timing" flagged 13 of 210 trials in that run**, each a flash one frame (17 ms) long; earlier desktop runs had 3 to 6. They came in three bursts (trials 1 and 2 of one exercise, 7 to 15 of another, 14 to 22 of a third), with six exercises clean, and they do not go with long or short waits. That pattern fits the desktop computer being busy in bursts rather than the new timing, but this was not proven with a second run. The iPad ran 210 of 210 on version 0.3.3; its "Flash timing" line is the check that counts.
+- Forbidden-wording scan of the app files: no hits.
+
+### What Frank should test on the iPad
+
+Check for update, Update now, Version 0.3.5, then one full Training session. Expect a longer and uneven pause between the ring and each flash, and a slightly longer pause between flash 1 and flash 2.
+
+1. Does the uneven pause feel natural, or is any wait too long or too short?
+2. Is the pause between flash 1 and flash 2 comfortable?
+3. The "Flash timing" line and the two lines under it.
+4. The time on the exercises (expected about 10 to 11 minutes).
+5. A photo of the results table.
+
+### Open questions for Frank
+
+1. After this test: go-ahead for plan B (flashed crowded-letter test), with its two decisions: all seven blocks or a short form; black letters or 29% contrast.
+2. Still open: redo the vision evaluation once with the ring and the buttons around the picture.
+
+### Known issues
+
+- Unchanged from the entries below.
+
 ## 2027-01-01: Version 0.3.4 seen on the iPad; three papers read; four plans put to Frank
 
 ### Current stage and state

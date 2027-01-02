@@ -169,12 +169,24 @@ function longestRun(list, key) {
   return best;
 }
 
+// The random extra wait before a trial's flash, in milliseconds: any length between
+// the two ends of training.preStimulusWaitMs, each as likely as another.
+export function drawWaitMs(cfg, rand = Math.random) {
+  const [min, max] = cfg.training.preStimulusWaitMs;
+  return Math.round(min + rand() * (max - min));
+}
+
 // What each trial of a block holds, decided before the block starts.
 //   yesno:     { present }   the target is there on half the trials (the odd one at
 //                            random), never more than three alike running
 //   interval:  { interval }  1 or 2, half each, never more than three the same running
 //   direction: {}            the letter's direction is picked trial by trial
+// Every trial also holds waitMs, its random extra wait before the flash.
 export function planTrials(cfg, exercise, rand = Math.random) {
+  return planAnswers(cfg, exercise, rand).map((trial) => ({ ...trial, waitMs: drawWaitMs(cfg, rand) }));
+}
+
+function planAnswers(cfg, exercise, rand) {
   const n = exercise.trials;
   if (exercise.response === 'yesno') {
     const share = n * cfg.training.targetPresentShare;
@@ -205,6 +217,14 @@ export function answerFor(exercise, trial) {
   return trial.direction;
 }
 
+// The blank before a trial's flash, in milliseconds: the fixed part plus the trial's
+// own random extra. A trial without its extra is an error, never a quiet default.
+export function preStimulusMs(cfg, trial) {
+  const wait = trial ? trial.waitMs : undefined;
+  if (!Number.isFinite(wait) || wait < 0) throw new RangeError('this trial has no wait before the flash (waitMs)');
+  return cfg.training.preStimulusBlankMs + wait;
+}
+
 // The timeline of one trial, in whole frames at the screen's refresh rate.
 // Each phase: { name, show, frames, target, marks, label, click, accepts, rtOrigin, critical }
 //   show     'fixation', 'blank', 'stimulus', 'mask' or 'letter'
@@ -227,7 +247,7 @@ export function trialPhases(cfg, exercise, plan, hz, trial) {
   const phase = (name, show, ms, extra) => phaseOf(name, show, msToFrames(ms, hz), extra);
   const phases = [
     phase('fixation', 'fixation', t.fixationMs),
-    phase('blank', 'blank', t.preStimulusBlankMs),
+    phase('blank', 'blank', preStimulusMs(cfg, trial)),
   ];
 
   if (exercise.kind === 'letter') {
@@ -290,7 +310,8 @@ export function practiceTrials(cfg, exercise, rand = Math.random) {
     return {};
   };
   const group = (n, slow) => Array.from({ length: n }, (_, i) => ({ ...make(i), slow }));
-  return [...group(p.slowTrials, true), ...shuffle(group(p.fastTrials, false), rand)];
+  return [...group(p.slowTrials, true), ...shuffle(group(p.fastTrials, false), rand)]
+    .map((trial) => ({ ...trial, waitMs: drawWaitMs(cfg, rand) }));
 }
 
 // The session's settings, with the long flashes of a slow practice trial.

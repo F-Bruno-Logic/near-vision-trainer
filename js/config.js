@@ -313,13 +313,20 @@ export const CONFIG = {
     // ASSUMPTION (training.letterDurationsMs): how long a letter is flashed. Not published.
     letterDurationsMs: [250, 116, 68, 34],
 
-    // ORIGINAL: a ring, then a blank, then the flash. ASSUMPTION (training.fixationMs,
-    // preStimulusBlankMs): their lengths. The original added a random extra to the blank.
+    // ORIGINAL: a ring, then a blank of a fixed length plus a random extra, then the
+    // flash. ASSUMPTION (training.fixationMs): how long the ring shows.
     fixationMs: 400,
-    preStimulusBlankMs: 150,
-    // ASSUMPTION (training.intervalGapMs): blank time between the two flashes of a
-    // first-or-second trial.
-    intervalGapMs: 600,
+    // PUBLISHED: 300 ms of plain grey before the flash. Given for the original's own
+    // letter test on phones (2015) and for the 2014 laboratory test.
+    preStimulusBlankMs: 300,
+    // The random extra added to that blank, drawn afresh for every trial.
+    // PUBLISHED (2014 laboratory test, read through a summary): it averages about 500 ms.
+    // ASSUMPTION (training.preStimulusWaitMs): its spread. Any length from the first
+    // value to the second is equally likely.
+    preStimulusWaitMs: [250, 750],
+    // PUBLISHED (2014 laboratory test, read through a summary): 800 ms of plain grey
+    // between the two flashes of a first-or-second trial. The 2012 study used 500 ms.
+    intervalGapMs: 800,
 
     // ORIGINAL: in yes-or-no exercises the target is there on half the trials, and every
     // answer moves the staircase: a right "No" counts as a right answer, a wrong "Yes"
